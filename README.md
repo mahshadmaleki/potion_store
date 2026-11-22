@@ -1,16 +1,214 @@
-# React + Vite
+# Poshen | فروشگاه اینترنتی لباس خواب زنانه
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+<p align="center">
+  **Poshen – پُشن**
+  <br />
+  فروشگاه آنلاین لباس خواب زنانه
+</p>
 
-Currently, two official plugins are available:
+<p align="center">
+  یک فروشگاه اینترنتی با طراحی مدرن، تجربه کاربری ساده و پنل مدیریت اختصاصی
+</p>
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+---
 
-## React Compiler
+## درباره پروژه
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+**پُشن (Poshen)** یک فروشگاه اینترنتی تخصصی در زمینه لباس خواب زنانه است که با هدف ارائه تجربه‌ای ساده، زیبا و راحت برای خرید آنلاین طراحی و توسعه داده شده است.
 
-## Expanding the Oxlint configuration
+این پروژه شامل بخش فروشگاهی برای کاربران و پنل مدیریت برای کنترل و مدیریت محتوای سایت است.
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+## امکانات پروژه
+
+### بخش فروشگاه
+
+- صفحه اصلی با بخش‌های مختلف معرفی محصولات
+- نمایش دسته‌بندی محصولات
+- نمایش جدیدترین محصولات
+- نمایش محصولات پرفروش
+- صفحه جزئیات محصول
+- انتخاب رنگ و سایز محصول
+- سبد خرید
+- لیست علاقه‌مندی‌ها
+- ثبت‌نام و ورود کاربران
+- حساب کاربری
+- صفحات درباره ما، تماس با ما و سوالات متداول
+- صفحات مربوط به ارسال و شرایط بازگشت کالا
+- طراحی واکنش‌گرا برای موبایل و دسکتاپ
+
+### پنل مدیریت
+
+- داشبورد مدیریت
+- مدیریت محصولات
+- مدیریت دسته‌بندی‌ها و زیردسته‌ها
+- مدیریت سفارش‌ها
+- مدیریت مشتریان
+- مدیریت موجودی انبار
+- مدیریت تخفیف‌ها
+- مدیریت بنرها و محتوای سایت
+- مدیریت تنظیمات هدر و فوتر
+- مدیریت اطلاعات صفحات
+- مدیریت ظاهر کلی سایت
+- مدیریت مدیران و دسترسی‌ها
+
+## تکنولوژی‌های استفاده‌شده
+
+### Frontend
+
+- React
+- Vite
+- JavaScript
+- Tailwind CSS
+- React Router
+- React Icons
+- Swiper
+
+### Backend
+
+- Node.js
+- Express.js
+- REST API
+
+### Database
+
+- PostgreSQL
+
+### ابزارهای توسعه
+
+- Git
+- GitHub
+- pgAdmin
+
+## ساختار پروژه
+
+```text
+poshenStore/
+│
+├── public/
+│   └── image/
+│
+├── server/
+│   ├── uploads/
+│   ├── index.js
+│   ├── create-admin.js
+│   ├── package.json
+│   └── package-lock.json
+│
+├── src/
+│   ├── components/
+│   ├── context/
+│   ├── data/
+│   ├── layout/
+│   ├── pages/
+│   │   └── admin/
+│   ├── services/
+│   ├── App.jsx
+│   ├── App.css
+│   └── main.jsx
+│
+├── .gitignore
+├── index.html
+├── package.json
+├── tailwind.config.js
+├── vite.config.js
+└── README.md
+```
+
+## پیش‌نیازهای نصب
+
+قبل از اجرای پروژه، موارد زیر باید نصب باشند:
+
+- Node.js و npm
+- PostgreSQL
+- Git
+
+## راه‌اندازی پروژه
+
+### ۱. دریافت پروژه
+
+```bash
+git clone https://github.com/mahshadmaleki/potion_store.git
+```
+
+ورود به پوشه پروژه:
+
+```bash
+cd potion_store
+```
+
+### ۲. نصب وابستگی‌های فرانت‌اند
+
+```bash
+npm install
+```
+
+### ۳. نصب وابستگی‌های بک‌اند
+
+```bash
+cd server
+npm install
+```
+
+### ۴. تنظیم متغیرهای محیطی
+
+در پوشه `server` یک فایل با نام `.env` ایجاد کنید.
+
+اطلاعات اتصال به PostgreSQL و سایر تنظیمات موردنیاز بک‌اند را مطابق متغیرهای استفاده‌شده در فایل سرور وارد کنید.
+
+**نکته:** فایل `.env` نباید در GitHub قرار بگیرد. برای راه‌اندازی پروژه، اطلاعات محرمانه باید به‌صورت محلی تنظیم شوند.
+
+### ۵. راه‌اندازی دیتابیس
+
+یک دیتابیس PostgreSQL ایجاد کنید و تنظیمات اتصال آن را در فایل `.env` قرار دهید.
+
+برای مدیریت دیتابیس می‌توانید از pgAdmin استفاده کنید.
+
+> ساختار جداول و اطلاعات اولیه دیتابیس باید مطابق نیازهای بک‌اند پروژه آماده شوند.
+
+### ۶. اجرای فرانت‌اند
+
+در ترمینال ریشه پروژه:
+
+```bash
+npm run dev
+```
+
+### ۷. اجرای بک‌اند
+
+در ترمینال جدید:
+
+```bash
+cd server
+```
+
+دستور اجرای سرور را مطابق اسکریپت‌های تعریف‌شده در `server/package.json` اجرا کنید.
+
+## API
+
+آدرس پایه API در محیط توسعه:
+
+```text
+http://localhost:5000/api
+```
+
+## امنیت
+
+- اطلاعات اتصال دیتابیس در فایل `.env` نگهداری می‌شوند.
+- فایل‌های محرمانه نباید در مخزن عمومی قرار بگیرند.
+- دسترسی‌های پنل مدیریت از طریق احراز هویت و سطح دسترسی کنترل می‌شوند.
+
+## وضعیت توسعه
+
+این پروژه در حال توسعه است و امکانات آن به‌مرور تکمیل و بهبود داده می‌شوند.
+
+## مخزن پروژه
+
+[GitHub – mahshadmaleki/potion_store](https://github.com/mahshadmaleki/potion_store)
+
+---
+
+<p align="center">
+  **Poshen – پُشن**
+  <br />
+  تجربه‌ای زیبا و راحت از خرید لباس خواب زنانه
+</p>
