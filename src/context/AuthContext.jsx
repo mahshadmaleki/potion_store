@@ -1,6 +1,11 @@
+
 import { createContext, useContext, useState } from "react";
 
 const AuthContext = createContext();
+
+const API_URL = (
+  import.meta.env.VITE_API_URL || "http://localhost:5000"
+).replace(/\/$/, "");
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
@@ -25,8 +30,36 @@ export function AuthProvider({ children }) {
     setUser(userData);
   }
 
-  // خروج کاربر
-  function logout() {
+  // خروج کاربر و باطل کردن نشست در سرور
+  async function logout() {
+    if (!user?.token) {
+      localStorage.removeItem("poshen-user");
+      setUser(null);
+      return;
+    }
+
+    const response = await fetch(`${API_URL}/api/auth/logout`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${user.token}`,
+      },
+    });
+
+    let data = {};
+
+    try {
+      data = await response.json();
+    } catch (error) {
+      // ممکن است پاسخ سرور JSON نباشد
+    }
+
+    if (!response.ok) {
+      throw new Error(
+        data.message || "خروج از حساب انجام نشد. لطفاً دوباره تلاش کنید."
+      );
+    }
+
+    // فقط پس از تأیید سرور، اطلاعات ورود از مرورگر پاک می‌شود
     localStorage.removeItem("poshen-user");
     setUser(null);
   }

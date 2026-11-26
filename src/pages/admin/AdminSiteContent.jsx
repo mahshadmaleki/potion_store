@@ -171,6 +171,7 @@ function AdminSiteContent() {
   defaultAppearanceSettings
 );
 
+
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -2532,43 +2533,7 @@ async function saveAppearanceSettings() {
                     </select>
                   </div>
 
-                  {/* پیش‌نمایش */}
-                  <div
-                    className="space-y-3 border p-5"
-                    style={{
-                      backgroundColor: appearanceSettings.background_color,
-                      borderRadius: appearanceSettings.border_radius,
-                      borderColor: appearanceSettings.secondary_color,
-                    }}
-                  >
-                    <h4
-                      className="font-bold"
-                      style={{ color: appearanceSettings.primary_color }}
-                    >
-                      پیش‌نمایش رنگ‌بندی پُشن
-                    </h4>
-
-                    <p
-                      className="text-sm"
-                      style={{ color: appearanceSettings.text_color }}
-                    >
-                      این یک پیش‌نمایش از رنگ‌ها و فونت انتخابی شماست.
-                    </p>
-
-                    <button
-                      type="button"
-                      style={{
-                        backgroundColor: appearanceSettings.accent_color,
-                        color: "#FFFFFF",
-                        borderRadius: appearanceSettings.border_radius,
-                      }}
-                      className="px-6 py-3 font-bold"
-                    >
-                      نمونه دکمه
-                    </button>
-                  </div>
-
-                  <button
+             <button
                     type="button"
                     onClick={saveAppearanceSettings}
                     disabled={saving || loading}

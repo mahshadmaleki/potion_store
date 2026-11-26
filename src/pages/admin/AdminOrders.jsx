@@ -15,7 +15,21 @@ const paymentLabels = {
   unpaid: "پرداخت نشده",
   paid: "پرداخت شده",
   failed: "ناموفق",
-  refunded: "مرجوع شده",
+  refunded: "بازپرداخت شده",
+};
+
+const refundLabels = {
+  not_required: "نیازی به بازپرداخت نیست",
+  pending: "در انتظار بازپرداخت",
+  refunded: "بازپرداخت انجام شده",
+  failed: "بازپرداخت ناموفق",
+};
+
+const refundStyles = {
+  not_required: "bg-[#f4f0ed] text-[#82736f]",
+  pending: "bg-[#f8f0e5] text-[#9b7950]",
+  refunded: "bg-[#edf2eb] text-[#71866d]",
+  failed: "bg-[#f7eded] text-[#a87575]",
 };
 
 const formatPrice = (price) =>
@@ -62,6 +76,7 @@ export default function AdminOrders() {
   const [note, setNote] = useState("");
   const [updating, setUpdating] = useState(false);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [refundLoading, setRefundLoading] = useState(false);
 
   const token = localStorage.getItem("adminToken");
 
@@ -166,6 +181,40 @@ export default function AdminOrders() {
       setUpdating(false);
     }
   };
+
+  const registerRefund = async () => {
+    if (!selectedOrder || refundLoading) return;
+
+    const confirmed = window.confirm(
+      `آیا مطمئن هستید که مبلغ ${formatPrice(
+        selectedOrder.refund_amount ?? selectedOrder.total_amount
+      )} را خارج از سیستم به مشتری بازگردانده‌اید؟\n\nبا تأیید، وضعیت بازپرداخت در سیستم ثبت می‌شود.`
+    );
+
+    if (!confirmed) return;
+
+    try {
+      setRefundLoading(true);
+
+      await request(`/admin/orders/${selectedOrder.id}/refund`, {
+        method: "PATCH",
+      });
+
+      await openOrder(selectedOrder.id);
+      await loadOrders(page);
+
+      alert("بازپرداخت با موفقیت در سیستم ثبت شد.");
+    } catch (err) {
+      alert(err.message);
+    } finally {
+      setRefundLoading(false);
+    }
+  };
+
+  const canRegisterRefund =
+    selectedOrder?.status === "cancelled" &&
+    selectedOrder?.payment_status === "paid" &&
+    selectedOrder?.refund_status === "pending";
 
   return (
     <div dir="rtl" className="space-y-7 text-[#514345]">
@@ -519,6 +568,65 @@ export default function AdminOrders() {
                     <span>مبلغ نهایی</span>
                     <span>{formatPrice(selectedOrder.total_amount)}</span>
                   </div>
+                </section>
+
+                <section className="mt-6 rounded-2xl border border-[#eee5e0] bg-white p-4">
+                  <h3 className="mb-4 text-sm font-bold text-[#594648]">
+                    وضعیت پرداخت و بازپرداخت
+                  </h3>
+
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <p className="text-xs text-[#a49590]">وضعیت پرداخت</p>
+                      <span className={`mt-2 inline-flex rounded-lg px-3 py-1.5 text-xs font-medium ${paymentStyles[selectedOrder.payment_status] || "bg-[#f4f0ed] text-[#82736f]"}`}>
+                        {paymentLabels[selectedOrder.payment_status] || selectedOrder.payment_status || "—"}
+                      </span>
+                    </div>
+
+                    <div>
+                      <p className="text-xs text-[#a49590]">وضعیت بازپرداخت</p>
+                      <span className={`mt-2 inline-flex rounded-lg px-3 py-1.5 text-xs font-medium ${refundStyles[selectedOrder.refund_status] || "bg-[#f4f0ed] text-[#82736f]"}`}>
+                        {refundLabels[selectedOrder.refund_status] || selectedOrder.refund_status || "ثبت نشده"}
+                      </span>
+                    </div>
+
+                    <div>
+                      <p className="text-xs text-[#a49590]">مبلغ بازپرداخت</p>
+                      <p className="mt-1 text-sm font-semibold text-[#59494a]">
+                        {selectedOrder.refund_amount != null
+                          ? formatPrice(selectedOrder.refund_amount)
+                          : "—"}
+                      </p>
+                    </div>
+
+                    <div>
+                      <p className="text-xs text-[#a49590]">تاریخ بازپرداخت</p>
+                      <p className="mt-1 text-sm font-semibold text-[#59494a]">
+                        {formatDate(selectedOrder.refunded_at)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {canRegisterRefund && (
+                    <div className="mt-5 rounded-xl border border-[#eadfd4] bg-[#fcf8f2] p-4">
+                      <p className="text-sm font-semibold text-[#806747]">
+                        بازپرداخت این سفارش در انتظار انجام است.
+                      </p>
+                      <p className="mt-2 text-xs leading-6 text-[#958574]">
+                        ابتدا مبلغ را خارج از سایت به مشتری برگردانید؛ سپس دکمه زیر را بزنید تا بازپرداخت در سیستم ثبت شود.
+                      </p>
+
+                      <button
+                        onClick={registerRefund}
+                        disabled={refundLoading}
+                        className="mt-4 w-full rounded-xl bg-[#71866d] py-3 text-sm font-semibold text-white transition hover:bg-[#5f755b] disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {refundLoading
+                          ? "در حال ثبت بازپرداخت..."
+                          : "ثبت انجام بازپرداخت"}
+                      </button>
+                    </div>
+                  )}
                 </section>
 
                 <section className="mt-6 rounded-2xl border border-[#eee5e0] bg-white p-4">

@@ -68,14 +68,24 @@ function Benefits() {
         xl:px-20
         xl:py-20
       "
+      style={{
+        backgroundColor: "var(--site-background)",
+        fontFamily: "var(--site-font), sans-serif",
+      }}
     >
       {/* Title */}
       <div className="mb-7 text-center md:mb-10 lg:mb-12">
-        <p className="mb-1 text-[9px] tracking-[0.2em] text-[#C98F92] sm:text-[10px]">
+        <p
+          className="mb-1 text-[9px] tracking-[0.2em] sm:text-[10px]"
+          style={{ color: "var(--site-accent)" }}
+        >
           {settings?.eyebrow || "POSHEN SERVICE"}
         </p>
 
-        <h2 className="text-lg font-bold text-[#3B3030] sm:text-xl md:text-2xl">
+        <h2
+          className="text-lg font-bold sm:text-xl md:text-2xl"
+          style={{ color: "var(--site-primary)" }}
+        >
           {settings?.title || "چرا Poshen؟"}
         </h2>
       </div>
@@ -113,8 +123,6 @@ function Benefits() {
                   items-center
                   justify-center
                   rounded-full
-                  bg-[#F9E9E8]
-                  text-[#C98F92]
                   transition-all
                   duration-300
                   hover:scale-105
@@ -124,15 +132,26 @@ function Benefits() {
                   md:h-20
                   md:w-20
                 "
+                style={{
+                  backgroundColor: "var(--site-secondary)",
+                  color: "var(--site-accent)",
+                  borderRadius: "50%",
+                }}
               >
                 <Icon className="h-6 w-6 md:h-8 md:w-8" />
               </div>
 
-              <h3 className="text-xs font-bold text-[#3B3030] sm:text-sm md:text-base">
+              <h3
+                className="text-xs font-bold sm:text-sm md:text-base"
+                style={{ color: "var(--site-primary)" }}
+              >
                 {benefit.title}
               </h3>
 
-              <p className="mt-1 text-[10px] text-[#857676] sm:text-xs md:text-sm">
+              <p
+                className="mt-1 text-[10px] sm:text-xs md:text-sm"
+                style={{ color: "var(--site-text)", opacity: 0.75 }}
+              >
                 {benefit.description}
               </p>
             </div>

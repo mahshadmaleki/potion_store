@@ -50,6 +50,10 @@ function Newsletter() {
         xl:px-20
         xl:py-20
       "
+      style={{
+        backgroundColor: "var(--site-background)",
+        fontFamily: "var(--site-font), sans-serif",
+      }}
     >
       <div
         className="
@@ -57,12 +61,9 @@ function Newsletter() {
           flex-col
           items-center
           justify-center
-          rounded-2xl
-          bg-[#F9E9E8]
           px-5
           py-8
           text-center
-          sm:rounded-3xl
           sm:px-8
           sm:py-10
           md:px-10
@@ -70,6 +71,10 @@ function Newsletter() {
           lg:py-14
           xl:py-16
         "
+        style={{
+          backgroundColor: "var(--site-secondary)",
+          borderRadius: "var(--site-radius)",
+        }}
       >
         <div
           className="
@@ -94,7 +99,6 @@ function Newsletter() {
             className="
               h-5
               w-5
-              text-[#C98F92]
               sm:h-[22px]
               sm:w-[22px]
               md:h-6
@@ -102,6 +106,7 @@ function Newsletter() {
               lg:h-7
               lg:w-7
             "
+            style={{ color: "var(--site-accent)" }}
           />
         </div>
 
@@ -109,11 +114,11 @@ function Newsletter() {
           className="
             text-base
             font-bold
-            text-[#3B3030]
             sm:text-lg
             md:text-xl
             lg:text-2xl
           "
+          style={{ color: "var(--site-primary)" }}
         >
           {settings.title}
         </h2>
@@ -123,11 +128,11 @@ function Newsletter() {
             mt-2
             text-[11px]
             leading-6
-            text-[#857676]
             sm:text-xs
             md:text-sm
             lg:text-base
           "
+          style={{ color: "var(--site-text)", opacity: 0.75 }}
         >
           {settings.description}
         </p>
@@ -146,13 +151,12 @@ function Newsletter() {
             justify-center
             gap-1.5
             rounded-full
-            bg-[#C98F92]
             px-5
             text-[11px]
             text-white
             transition-all
             duration-300
-            hover:bg-[#A9686C]
+            hover:opacity-80
             sm:h-10
             sm:px-6
             sm:text-xs
@@ -164,6 +168,7 @@ function Newsletter() {
             lg:w-44
             lg:text-base
           "
+          style={{ backgroundColor: "var(--site-accent)" }}
         >
           <span>{settings.button_label}</span>
 

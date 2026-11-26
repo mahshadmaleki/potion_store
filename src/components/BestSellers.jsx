@@ -79,6 +79,10 @@ function BestSellers() {
         xl:px-20
         xl:py-20
       "
+      style={{
+        backgroundColor: "var(--site-background)",
+        fontFamily: "var(--site-font), sans-serif",
+      }}
     >
       {/* Header */}
       <div
@@ -98,9 +102,9 @@ function BestSellers() {
               mb-1
               text-[9px]
               tracking-[0.2em]
-              text-[#C98F92]
               sm:text-[10px]
             "
+            style={{ color: "var(--site-accent)" }}
           >
             BEST SELLERS
           </p>
@@ -109,11 +113,11 @@ function BestSellers() {
             className="
               text-base
               font-bold
-              text-[#3B3030]
               sm:text-lg
               md:text-xl
               lg:text-2xl
             "
+            style={{ color: "var(--site-primary)" }}
           >
             {settings.title}
           </h2>
@@ -127,13 +131,13 @@ function BestSellers() {
             gap-1
             text-[10px]
             font-medium
-            text-[#C98F92]
-            transition-colors
+            transition-opacity
             duration-300
-            hover:text-[#A9686C]
+            hover:opacity-70
             sm:text-xs
             md:text-sm
           "
+          style={{ color: "var(--site-accent)" }}
         >
           <span>مشاهده همه</span>
 
@@ -161,27 +165,22 @@ function BestSellers() {
               slidesPerView: 2.2,
               spaceBetween: 10,
             },
-
             640: {
               slidesPerView: 3,
               spaceBetween: 12,
             },
-
             768: {
               slidesPerView: 3.5,
               spaceBetween: 14,
             },
-
             1024: {
               slidesPerView: 4,
               spaceBetween: 16,
             },
-
             1280: {
               slidesPerView: 5,
               spaceBetween: 18,
             },
-
             1536: {
               slidesPerView: 5.5,
               spaceBetween: 20,

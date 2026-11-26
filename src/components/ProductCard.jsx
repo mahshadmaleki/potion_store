@@ -18,27 +18,27 @@ function ProductCard({ item }) {
   const productName = item.productName || item.name || "محصول بدون نام";
 
   const rawProductImage =
-  item.image ||
-  (Array.isArray(item.images) ? item.images[0] : "") ||
-  "";
+    item.image ||
+    (Array.isArray(item.images) ? item.images[0] : "") ||
+    "";
 
-const productImage = rawProductImage
-  ? rawProductImage.startsWith("http")
-    ? rawProductImage
-    : `${IMAGE_URL}${rawProductImage.startsWith("/") ? "" : "/"}${rawProductImage}`
-  : "";
+  const productImage = rawProductImage
+    ? rawProductImage.startsWith("http")
+      ? rawProductImage
+      : `${IMAGE_URL}${rawProductImage.startsWith("/") ? "" : "/"}${rawProductImage}`
+    : "";
 
-const originalPrice = Number(
-  item.priceValue ??
-  String(item.price ?? "0")
-    .replace(/[۰-۹]/g, (digit) =>
-      "۰۱۲۳۴۵۶۷۸۹".indexOf(digit)
-    )
-    .replace(/[٠-٩]/g, (digit) =>
-      "٠١٢٣٤٥٦٧٨٩".indexOf(digit)
-    )
-    .replace(/[٬,،]/g, "")
-);
+  const originalPrice = Number(
+    item.priceValue ??
+      String(item.price ?? "0")
+        .replace(/[۰-۹]/g, (digit) =>
+          "۰۱۲۳۴۵۶۷۸۹".indexOf(digit)
+        )
+        .replace(/[٠-٩]/g, (digit) =>
+          "٠١٢٣٤٥٦٧٨٩".indexOf(digit)
+        )
+        .replace(/[٬,،]/g, "")
+  );
 
   const discountedPrice = Number(item.discounted_price);
 
@@ -90,10 +90,15 @@ const originalPrice = Number(
   return (
     <div
       className="
-        mx-auto w-full overflow-hidden rounded-2xl bg-white
+        mx-auto w-full overflow-hidden
         transition-all duration-300 hover:-translate-y-1 hover:shadow-md
         lg:max-w-[210px] xl:max-w-[220px] 2xl:max-w-[230px]
       "
+      style={{
+        backgroundColor: "var(--site-background)",
+        borderRadius: "var(--site-radius)",
+        fontFamily: "var(--site-font), sans-serif",
+      }}
     >
       <div className="relative">
         <Link
@@ -109,7 +114,13 @@ const originalPrice = Number(
               className="h-44 w-full object-cover sm:h-48 md:h-56 lg:h-60 xl:h-64"
             />
           ) : (
-            <div className="flex h-44 w-full items-center justify-center bg-[#F9E9E8] text-sm text-[#857676] sm:h-48 md:h-56 lg:h-60 xl:h-64">
+            <div
+              className="flex h-44 w-full items-center justify-center text-sm sm:h-48 md:h-56 lg:h-60 xl:h-64"
+              style={{
+                backgroundColor: "var(--site-secondary)",
+                color: "var(--site-text)",
+              }}
+            >
               تصویر محصول موجود نیست
             </div>
           )}
@@ -120,10 +131,10 @@ const originalPrice = Number(
           <span
             className="
               absolute right-2 top-2 rounded-lg
-              bg-[#C98F92] px-2.5 py-1
-              text-xs font-bold text-white shadow-sm
+              px-2.5 py-1 text-xs font-bold text-white shadow-sm
               sm:right-3 sm:top-3
             "
+            style={{ backgroundColor: "var(--site-accent)" }}
           >
             {item.discount_percent
               ? `${formatPrice(Number(item.discount_percent))}٪ تخفیف`
@@ -141,17 +152,17 @@ const originalPrice = Number(
           }
           aria-pressed={favorite}
           onClick={handleToggleWishlist}
-          className={`
+          className="
             absolute left-2 top-2 flex h-8 w-8 items-center justify-center
             rounded-full bg-white/90 shadow-sm
             transition-colors duration-300
             sm:left-3 sm:top-3 sm:h-9 sm:w-9
-            ${
-              favorite
-                ? "text-[#C98F92]"
-                : "text-[#3B3030] hover:text-[#C98F92]"
-            }
-          `}
+          "
+          style={{
+            color: favorite
+              ? "var(--site-accent)"
+              : "var(--site-primary)",
+          }}
         >
           <FiHeart
             className="h-4 w-4 sm:h-[17px] sm:w-[17px]"
@@ -164,10 +175,11 @@ const originalPrice = Number(
         <Link
           to={`/products/${item.id}`}
           className="
-            truncate text-xs font-medium text-[#3B3030]
-            transition-colors duration-300 hover:text-[#C98F92]
+            truncate text-xs font-medium
+            transition-opacity duration-300 hover:opacity-70
             sm:text-sm
           "
+          style={{ color: "var(--site-primary)" }}
         >
           {productName}
         </Link>
@@ -175,15 +187,21 @@ const originalPrice = Number(
         {/* قیمت محصول */}
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           {hasDiscount && (
-            <span className="text-xs text-[#A99B9B] line-through">
+            <span
+              className="text-xs line-through"
+              style={{ color: "var(--site-text)", opacity: 0.55 }}
+            >
               {formatPrice(originalPrice)}
             </span>
           )}
 
           <span
-            className={`text-xs font-semibold sm:text-sm ${
-              hasDiscount ? "text-[#C98F92]" : "text-[#857676]"
-            }`}
+            className="text-xs font-semibold sm:text-sm"
+            style={{
+              color: hasDiscount
+                ? "var(--site-accent)"
+                : "var(--site-text)",
+            }}
           >
             {formatPrice(finalPrice)} تومان
           </span>
@@ -194,11 +212,14 @@ const originalPrice = Number(
           onClick={handleAddToCart}
           className="
             mt-1 flex w-full items-center justify-center gap-2
-            rounded-xl bg-[#C98F92] px-2 py-2.5
-            text-[11px] font-medium text-white
-            transition-all duration-300 hover:bg-[#A9686C]
+            px-2 py-2.5 text-[11px] font-medium text-white
+            transition-all duration-300 hover:opacity-80
             active:scale-[0.98] sm:py-3 sm:text-xs
           "
+          style={{
+            backgroundColor: "var(--site-accent)",
+            borderRadius: "var(--site-radius)",
+          }}
         >
           <FiShoppingBag className="h-4 w-4" />
 

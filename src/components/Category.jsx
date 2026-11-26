@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { FiArrowLeft } from "react-icons/fi";
@@ -65,10 +66,17 @@ function Category() {
     <section
       id="categories"
       className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8"
+      style={{
+        backgroundColor: "var(--site-background)",
+        fontFamily: "var(--site-font), sans-serif",
+      }}
     >
       <div className="mb-7 flex items-center justify-between">
         <div>
-          <h2 className="text-xl font-black text-[#633c4c] sm:text-2xl">
+          <h2
+            className="text-xl font-black sm:text-2xl"
+            style={{ color: "var(--site-primary)" }}
+          >
             دسته‌بندی‌ها
           </h2>
 
@@ -79,7 +87,8 @@ function Category() {
 
         <Link
           to="/products"
-          className="flex items-center gap-2 text-sm font-bold text-[#b96f8c]"
+          className="flex items-center gap-2 text-sm font-bold transition hover:opacity-70"
+          style={{ color: "var(--site-accent)" }}
         >
           مشاهده همه
           <FiArrowLeft />
@@ -105,7 +114,11 @@ function Category() {
               className="group flex min-w-0 flex-1 flex-col items-center text-center"
             >
               <div
-                className={`mb-2 aspect-square w-full ${circleSize} overflow-hidden rounded-full bg-[#fff0f5]`}
+                className={`mb-2 aspect-square w-full ${circleSize} overflow-hidden rounded-full`}
+                style={{
+                  backgroundColor: "var(--site-secondary)",
+                  borderRadius: "50%",
+                }}
               >
                 {item.image_url && (
                   <img
@@ -120,7 +133,10 @@ function Category() {
                 )}
               </div>
 
-              <p className="w-full break-words text-sm font-bold text-[#633c4c] transition group-hover:text-[#b96f8c]">
+              <p
+                className="w-full break-words text-sm font-bold transition group-hover:opacity-70"
+                style={{ color: "var(--site-primary)" }}
+              >
                 {item.name}
               </p>
             </Link>

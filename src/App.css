@@ -1,0 +1,17 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --site-primary: #3B3030;
+  --site-secondary: #E9DAD5;
+  --site-accent: #C98F92;
+  --site-background: #FFFFFF;
+  --site-text: #3B3030;
+  --site-font: "Vazirmatn";
+  --site-radius: 12px;
+}
+
+body {
+  font-family: var(--site-font), sans-serif;
+}

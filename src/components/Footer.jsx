@@ -60,6 +60,18 @@ function Footer() {
     loadFooter();
   }, []);
 
+  const siteColors = {
+    primary: "var(--site-primary)",
+    secondary: "var(--site-secondary)",
+    accent: "var(--site-accent)",
+    background: "var(--site-background)",
+    text: "var(--site-text)",
+  };
+
+  const radiusStyle = {
+    borderRadius: "var(--site-radius)",
+  };
+
   function renderLinks(links) {
     if (!Array.isArray(links)) return null;
 
@@ -89,7 +101,8 @@ function Footer() {
               });
             }
           }}
-          className="transition-colors duration-300 hover:text-[#A9686C]"
+          className="transition-opacity duration-300 hover:opacity-70"
+          style={{ color: siteColors.text }}
         >
           {label}
         </Link>
@@ -101,7 +114,6 @@ function Footer() {
     <footer
       className="
         mt-10
-        bg-[#F9E9E8]
         px-5
         pb-24
         pt-10
@@ -115,6 +127,12 @@ function Footer() {
         xl:px-20
         xl:pt-20
       "
+      style={{
+        backgroundColor: siteColors.secondary,
+        color: siteColors.text,
+        fontFamily: "var(--site-font), sans-serif",
+        borderRadius: `${getComputedStyle(document.documentElement).getPropertyValue("--site-radius").trim() || "12px"} ${getComputedStyle(document.documentElement).getPropertyValue("--site-radius").trim() || "12px"} 0 0`,
+      }}
     >
       <div className="mx-auto max-w-7xl">
         {/* Brand + Navigation */}
@@ -137,10 +155,10 @@ function Footer() {
                 text-3xl
                 font-medium
                 tracking-wide
-                text-[#3B3030]
                 sm:text-4xl
                 md:text-[40px]
               "
+              style={{ color: siteColors.primary }}
             >
               {settings.brand_name}
             </h2>
@@ -152,13 +170,13 @@ function Footer() {
                 max-w-[280px]
                 text-xs
                 leading-6
-                text-[#857676]
                 sm:text-sm
                 lg:mx-0
                 lg:max-w-[300px]
                 lg:text-sm
                 xl:text-base
               "
+              style={{ color: siteColors.text }}
             >
               {settings.brand_description}
             </p>
@@ -171,25 +189,15 @@ function Footer() {
                 mb-4
                 text-sm
                 font-bold
-                text-[#3B3030]
                 md:text-base
                 lg:text-lg
               "
+              style={{ color: siteColors.primary }}
             >
               {settings.quick_links_title}
             </h3>
 
-            <div
-              className="
-                flex
-                flex-col
-                gap-3
-                text-xs
-                text-[#857676]
-                md:text-sm
-                lg:text-sm
-              "
-            >
+            <div className="flex flex-col gap-3 text-xs md:text-sm lg:text-sm">
               {renderLinks(settings.quick_links)}
             </div>
           </div>
@@ -201,46 +209,41 @@ function Footer() {
                 mb-4
                 text-sm
                 font-bold
-                text-[#3B3030]
                 md:text-base
                 lg:text-lg
               "
+              style={{ color: siteColors.primary }}
             >
               {settings.support_title}
             </h3>
 
-            <div
-              className="
-                flex
-                flex-col
-                gap-3
-                text-xs
-                text-[#857676]
-                md:text-sm
-                lg:text-sm
-              "
-            >
+            <div className="flex flex-col gap-3 text-xs md:text-sm lg:text-sm">
               {renderLinks(settings.support_links)}
             </div>
           </div>
         </div>
 
         {/* Instagram */}
-        <div
-          className="
-            mt-10
-            border-y
-            border-[#E9DAD5]
-            py-7
-            md:mt-12
-            md:py-8
-            lg:mt-14
-            lg:flex
-            lg:items-center
-            lg:justify-between
-          "
-        >
-          <p className="text-center text-xs text-[#857676] md:text-sm lg:text-right">
+ <div
+  className="
+    mt-10
+    border-y
+    py-7
+    md:mt-12
+    md:py-8
+    lg:mt-14
+    lg:flex
+    lg:items-center
+    lg:justify-between
+  "
+  style={{
+    borderColor: "rgba(59, 48, 48, 0.18)",
+  }}
+>
+          <p
+            className="text-center text-xs md:text-sm lg:text-right"
+            style={{ color: siteColors.text }}
+          >
             {settings.instagram_text}
           </p>
 
@@ -257,12 +260,12 @@ function Footer() {
               gap-2
               text-sm
               font-medium
-              text-[#3B3030]
-              transition-colors
+              transition-opacity
               duration-300
-              hover:text-[#A9686C]
+              hover:opacity-70
               lg:mt-0
             "
+            style={{ color: siteColors.primary }}
           >
             <FiInstagram className="h-4 w-4 md:h-5 md:w-5" />
             <span>{settings.instagram_username}</span>
@@ -271,7 +274,10 @@ function Footer() {
 
         {/* Bottom */}
         <div className="mt-6 text-center md:mt-7">
-          <p className="text-[10px] text-[#A89494] md:text-xs">
+          <p
+            className="text-[10px] md:text-xs"
+            style={{ color: siteColors.text }}
+          >
             © 2026 {settings.brand_name} — تمامی حقوق محفوظ است.
           </p>
 
@@ -281,12 +287,12 @@ function Footer() {
               mt-2
               text-[10px]
               tracking-wide
-              text-[#A89494]
-              transition-colors
+              transition-opacity
               duration-300
-              hover:text-[#A9686C]
+              hover:opacity-70
               md:text-xs
             "
+            style={{ color: siteColors.text }}
           >
             Designed &amp; Developed by [Mahshad Maleki]
           </p>

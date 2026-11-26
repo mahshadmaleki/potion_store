@@ -83,10 +83,17 @@ function Account() {
     };
   }, [isLoggedIn, user?.token, navigate]);
 
-  function handleLogout() {
-    logout();
+ async function handleLogout() {
+  try {
+    await logout();
     navigate("/login", { replace: true });
+  } catch (error) {
+    console.error("خطا در خروج از حساب:", error);
+    alert(error.message || "خروج از حساب انجام نشد.");
   }
+}
+
+
 
   if (!isLoggedIn || !user) {
     return null;

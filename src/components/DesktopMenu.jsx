@@ -42,10 +42,14 @@ function DesktopMenu() {
   );
 
   const linkClass =
-    "block py-3 text-sm text-[#3B3030] transition-colors hover:text-[#C98F92]";
+    "block py-3 text-sm transition-colors hover:opacity-70";
 
   const triggerClass =
-    "flex items-center gap-1 whitespace-nowrap text-sm font-medium text-[#3B3030] transition-colors hover:text-[#C98F92]";
+    "flex items-center gap-1 whitespace-nowrap text-sm font-medium transition-colors hover:opacity-70";
+
+  const textStyle = {
+    color: "var(--site-primary)",
+  };
 
   function renderLink(item, onClick) {
     const isExternal = /^https?:\/\//i.test(item.link);
@@ -58,6 +62,7 @@ function DesktopMenu() {
           target="_blank"
           rel="noreferrer"
           className={linkClass}
+          style={textStyle}
           onClick={onClick}
         >
           {item.label}
@@ -70,6 +75,7 @@ function DesktopMenu() {
         key={item.id}
         to={item.link || "/"}
         className={linkClass}
+        style={textStyle}
         onClick={onClick}
       >
         {item.label}
@@ -83,7 +89,12 @@ function DesktopMenu() {
     return (
       <div
         dir="rtl"
-        className="fixed inset-0 top-[calc(var(--header-height,120px))] z-[70] h-[80vh] overflow-y-auto rounded-b-xl border border-t-0 border-[#E9DAD5] bg-[#FFF9F5] px-6 py-8 shadow-lg md:inset-x-8 md:px-12 lg:inset-x-12 lg:px-16"
+        className="fixed inset-0 top-[calc(var(--header-height,120px))] z-[70] h-[80vh] overflow-y-auto border border-t-0 px-6 py-8 shadow-lg md:inset-x-8 md:px-12 lg:inset-x-12 lg:px-16"
+        style={{
+          backgroundColor: "var(--site-background)",
+          borderColor: "var(--site-secondary)",
+          borderRadius: "0 0 var(--site-radius) var(--site-radius)",
+        }}
         onMouseEnter={() => setOpenMenu(menuKey)}
         onMouseLeave={() => {
           setOpenMenu(null);
@@ -91,7 +102,13 @@ function DesktopMenu() {
         }}
       >
         <div className="mx-auto w-full max-w-screen-2xl">
-          <h2 className="mb-5 border-b border-[#E9DAD5] pb-4 text-lg font-bold text-[#3B3030]">
+          <h2
+            className="mb-5 border-b pb-4 text-lg font-bold"
+            style={{
+              color: "var(--site-primary)",
+              borderColor: "var(--site-secondary)",
+            }}
+          >
             {title}
           </h2>
 
@@ -111,7 +128,8 @@ function DesktopMenu() {
                 <button
                   type="button"
                   aria-expanded={isOpen}
-                  className="flex w-full items-center justify-start gap-2 py-3 text-right text-sm font-medium text-[#3B3030] transition-colors hover:text-[#C98F92]"
+                  className="flex w-full items-center justify-start gap-2 py-3 text-right text-sm font-medium transition-colors hover:opacity-70"
+                  style={textStyle}
                   onClick={() =>
                     setOpenCategory(isOpen ? null : item.id)
                   }
@@ -144,102 +162,108 @@ function DesktopMenu() {
   }
 
   return (
-  <nav
-    dir="rtl"
-    aria-label="منوی اصلی"
-    className="hidden items-center justify-center gap-10 lg:flex xl:gap-14"
-  >
-    {mainItems
-      .filter((item) => item.link === "/")
-      .map((item) => (
-        <Link
-          key={item.id}
-          to={item.link}
-          className={triggerClass}
-          onClick={() => setOpenMenu(null)}
-        >
-          {item.label}
-        </Link>
-      ))}
-
-    {productItems.length > 0 && (
-      <div
-        className="py-3"
-        onMouseEnter={() => setOpenMenu("products")}
-      >
-        <button
-          type="button"
-          className={triggerClass}
-          aria-expanded={openMenu === "products"}
-          onClick={() =>
-            setOpenMenu(openMenu === "products" ? null : "products")
-          }
-        >
-          محصولات
-          <FiChevronDown
-            className={`h-4 w-4 transition-transform ${
-              openMenu === "products" ? "rotate-180" : ""
-            }`}
-          />
-        </button>
-      </div>
-    )}
-
-    {categoryItems.length > 0 && (
-      <div
-        className="py-3"
-        onMouseEnter={() => setOpenMenu("categories")}
-      >
-        <button
-          type="button"
-          className={triggerClass}
-          aria-expanded={openMenu === "categories"}
-          onClick={() =>
-            setOpenMenu(openMenu === "categories" ? null : "categories")
-          }
-        >
-          دسته‌بندی‌ها
-          <FiChevronDown
-            className={`h-4 w-4 transition-transform ${
-              openMenu === "categories" ? "rotate-180" : ""
-            }`}
-          />
-        </button>
-      </div>
-    )}
-
-    {mainItems
-      .filter((item) => item.link !== "/")
-      .map((item) => {
-        const isExternal = /^https?:\/\//i.test(item.link);
-
-        return isExternal ? (
-          <a
-            key={item.id}
-            href={item.link}
-            target="_blank"
-            rel="noreferrer"
-            className={triggerClass}
-          >
-            {item.label}
-          </a>
-        ) : (
+    <nav
+      dir="rtl"
+      aria-label="منوی اصلی"
+      className="hidden items-center justify-center gap-10 lg:flex xl:gap-14"
+    >
+      {mainItems
+        .filter((item) => item.link === "/")
+        .map((item) => (
           <Link
             key={item.id}
-            to={item.link || "/"}
+            to={item.link}
             className={triggerClass}
+            style={textStyle}
             onClick={() => setOpenMenu(null)}
           >
             {item.label}
           </Link>
-        );
-      })}
+        ))}
 
-    {renderDropdown("products", "محصولات", productItems)}
-    {renderDropdown("categories", "دسته‌بندی‌ها", categoryItems)}
-  </nav>
-);
+      {productItems.length > 0 && (
+        <div
+          className="py-3"
+          onMouseEnter={() => setOpenMenu("products")}
+        >
+          <button
+            type="button"
+            className={triggerClass}
+            style={textStyle}
+            aria-expanded={openMenu === "products"}
+            onClick={() =>
+              setOpenMenu(openMenu === "products" ? null : "products")
+            }
+          >
+            محصولات
+            <FiChevronDown
+              className={`h-4 w-4 transition-transform ${
+                openMenu === "products" ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+        </div>
+      )}
 
+      {categoryItems.length > 0 && (
+        <div
+          className="py-3"
+          onMouseEnter={() => setOpenMenu("categories")}
+        >
+          <button
+            type="button"
+            className={triggerClass}
+            style={textStyle}
+            aria-expanded={openMenu === "categories"}
+            onClick={() =>
+              setOpenMenu(
+                openMenu === "categories" ? null : "categories"
+              )
+            }
+          >
+            دسته‌بندی‌ها
+            <FiChevronDown
+              className={`h-4 w-4 transition-transform ${
+                openMenu === "categories" ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+        </div>
+      )}
+
+      {mainItems
+        .filter((item) => item.link !== "/")
+        .map((item) => {
+          const isExternal = /^https?:\/\//i.test(item.link);
+
+          return isExternal ? (
+            <a
+              key={item.id}
+              href={item.link}
+              target="_blank"
+              rel="noreferrer"
+              className={triggerClass}
+              style={textStyle}
+            >
+              {item.label}
+            </a>
+          ) : (
+            <Link
+              key={item.id}
+              to={item.link || "/"}
+              className={triggerClass}
+              style={textStyle}
+              onClick={() => setOpenMenu(null)}
+            >
+              {item.label}
+            </Link>
+          );
+        })}
+
+      {renderDropdown("products", "محصولات", productItems)}
+      {renderDropdown("categories", "دسته‌بندی‌ها", categoryItems)}
+    </nav>
+  );
 }
 
 export default DesktopMenu;

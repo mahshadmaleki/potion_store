@@ -7,6 +7,13 @@ const { Pool } = require("pg");
 const multer = require("multer");
 const path = require("path");
 const fs = require("fs");
+const fsp = require("fs/promises");
+const rateLimit = require("express-rate-limit");
+
+const fileTypeFromBuffer = async (buffer) => {
+  const { fileTypeFromBuffer } = await import("file-type");
+  return fileTypeFromBuffer(buffer);
+};
 
 require("dotenv").config();
 
@@ -42,13 +49,73 @@ const upload = multer({
     fileSize: 5 * 1024 * 1024,
   },
   fileFilter: (req, file, cb) => {
-    if (!file.mimetype.startsWith("image/")) {
-      return cb(new Error("فقط فایل تصویری مجاز است."));
+    const allowedMimeTypes = [
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+      "image/gif",
+    ];
+
+    if (!allowedMimeTypes.includes(file.mimetype)) {
+      return cb(new Error("فقط تصاویر JPG، PNG، WEBP و GIF مجاز هستند."));
     }
 
     cb(null, true);
   },
 });
+
+
+// بررسی واقعی محتوای تصاویر آپلودشده
+const validateUploadedImages = async (req, res, next) => {
+  const files = [
+    ...(req.file ? [req.file] : []),
+    ...(req.files || []),
+  ];
+
+  if (files.length === 0) {
+    return next();
+  }
+
+  const allowedTypes = [
+    "image/jpeg",
+    "image/png",
+    "image/webp",
+    "image/gif",
+  ];
+
+  try {
+    for (const file of files) {
+      const buffer = await fsp.readFile(file.path);
+      const detectedType = await fileTypeFromBuffer(buffer);
+
+      if (
+        !detectedType ||
+        !allowedTypes.includes(detectedType.mime) ||
+        detectedType.mime !== file.mimetype
+      ) {
+        await Promise.all(
+          files.map((uploadedFile) =>
+            fsp.unlink(uploadedFile.path).catch(() => {})
+          )
+        );
+
+        return res.status(400).json({
+          success: false,
+          message: "فرمت واقعی تصویر معتبر نیست.",
+        });
+      }
+    }
+
+    next();
+  } catch (error) {
+    await Promise.all(
+      files.map((file) => fsp.unlink(file.path).catch(() => {}))
+    );
+
+    next(error);
+  }
+};
+
 
 app.use(
   cors({
@@ -59,6 +126,183 @@ app.use(
 // دریافت JSON و فرم‌های معمولی
 app.use(express.json({ limit: "2mb" }));
 app.use(express.urlencoded({ extended: true }));
+
+// محدودیت درخواست دریافت کد پیامکی
+const otpRequestLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "تعداد درخواست کد بیش از حد مجاز است. لطفاً ۱۵ دقیقه دیگر تلاش کنید.",
+  },
+});
+
+// محدودیت درخواست تأیید کد پیامکی
+const otpVerifyLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "تعداد تلاش برای تأیید کد بیش از حد مجاز است. لطفاً بعداً تلاش کنید.",
+  },
+});
+
+// محدودیت درخواست کد بر اساس شماره موبایل
+async function checkOtpPhoneLimit(phone) {
+  const result = await pool.query(
+    `INSERT INTO otp_request_limits
+       (phone, window_started_at, request_count, updated_at)
+     VALUES ($1, NOW(), 1, NOW())
+     ON CONFLICT (phone)
+     DO UPDATE SET
+       window_started_at = CASE
+         WHEN otp_request_limits.window_started_at
+              <= NOW() - INTERVAL '15 minutes'
+         THEN NOW()
+         ELSE otp_request_limits.window_started_at
+       END,
+       request_count = CASE
+         WHEN otp_request_limits.window_started_at
+              <= NOW() - INTERVAL '15 minutes'
+         THEN 1
+         ELSE otp_request_limits.request_count + 1
+       END,
+       updated_at = NOW()
+     RETURNING request_count`,
+    [phone]
+  );
+
+  return result.rows[0].request_count <= 3;
+}
+
+
+// محدودیت تلاش برای ورود مدیر
+const adminLoginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "تعداد تلاش برای ورود بیش از حد مجاز است. لطفاً ۱۵ دقیقه دیگر تلاش کنید.",
+  },
+});
+
+
+// محدودیت ثبت سفارش برای هر کاربر
+const orderCreationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+
+  // سهمیه مستقل برای هر حساب کاربری
+keyGenerator: (req) => {
+  console.log("ORDER LIMIT USER:", req.user?.id);
+  return `user:${req.user.id}`;
+},
+  message: {
+    success: false,
+    message: "تعداد ثبت سفارش بیش از حد مجاز است. لطفاً ۱۵ دقیقه دیگر تلاش کنید.",
+  },
+});
+
+
+// محدودیت شروع پرداخت برای هر کاربر
+const paymentRequestLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+
+  // سهمیه مستقل برای هر حساب کاربری
+  keyGenerator: (req) => `user:${req.user.id}`,
+
+  message: {
+    success: false,
+    message: "تعداد درخواست پرداخت بیش از حد مجاز است. لطفاً ۱۵ دقیقه دیگر تلاش کنید.",
+  },
+});
+
+// محدودیت بررسی کد تخفیف برای هر IP
+const couponValidationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+
+  message: {
+    success: false,
+    message: "تعداد درخواست بررسی کد تخفیف بیش از حد مجاز است. لطفاً ۱۵ دقیقه دیگر تلاش کنید.",
+  },
+});
+
+// محدودیت تغییر رمز عبور برای هر مدیر
+const adminPasswordChangeLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+
+  // سهمیه مستقل برای هر مدیر
+  keyGenerator: (req) => `admin:${req.user.id}`,
+
+  message: {
+    success: false,
+    message: "تعداد درخواست تغییر رمز عبور بیش از حد مجاز است. لطفاً ۱۵ دقیقه دیگر تلاش کنید.",
+  },
+});
+
+// محدودیت آپلود تصاویر برای هر مدیر
+const adminImageUploadLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+
+  // سهمیه مشترک برای تمام مسیرهای آپلود هر مدیر
+  keyGenerator: (req) => `admin:${req.user.id}`,
+
+  message: {
+    success: false,
+    message: "تعداد درخواست‌های آپلود تصویر بیش از حد مجاز است. لطفاً ۱۵ دقیقه دیگر تلاش کنید.",
+  },
+});
+
+// محدودیت عملیات نوشتنی پنل مدیریت
+const adminWriteLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+
+  // سهمیه مستقل برای هر مدیر
+  keyGenerator: (req) => `admin:${req.user.id}`,
+
+  message: {
+    success: false,
+    message: "تعداد درخواست‌های مدیریتی بیش از حد مجاز است. لطفاً ۱۵ دقیقه دیگر تلاش کنید.",
+  },
+});
+
+// محدودیت عمومی برای تمام درخواست‌های API
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "تعداد درخواست‌های شما بیش از حد مجاز است. لطفاً کمی بعد دوباره تلاش کنید.",
+  },
+});
+
+// اعمال محدودیت عمومی روی تمام مسیرهای API
+app.use("/api", apiLimiter);
 
 // جلوگیری از undefined بودن req.body
 app.use((req, res, next) => {
@@ -409,12 +653,12 @@ app.get("/api/health", async (req, res) => {
 // ========================================
 // احراز هویت
 // ========================================
-
-function createToken(user) {
+function createToken(user, sessionId) {
   return jwt.sign(
     {
       id: user.id,
       role: user.role,
+      sid: sessionId,
     },
     process.env.JWT_SECRET,
     {
@@ -425,7 +669,7 @@ function createToken(user) {
 
 
 
-// بررسی توکن و فعال بودن حساب کاربر
+// بررسی توکن، نشست و فعال بودن حساب کاربر
 async function authenticateToken(req, res, next) {
   const authHeader = req.headers.authorization;
 
@@ -443,6 +687,33 @@ async function authenticateToken(req, res, next) {
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
+
+    // توکن‌های قدیمی که شناسه نشست ندارند پذیرفته نمی‌شوند
+    if (!decoded.sid || typeof decoded.sid !== "string") {
+      return res.status(401).json({
+        success: false,
+        message: "نشست معتبر نیست؛ لطفاً دوباره وارد شوید",
+      });
+    }
+
+    // بررسی فعال بودن نشست در دیتابیس
+    const sessionResult = await pool.query(
+      `SELECT id
+       FROM user_sessions
+       WHERE session_id = $1
+         AND user_id = $2
+         AND revoked_at IS NULL
+         AND expires_at > NOW()
+       LIMIT 1`,
+      [decoded.sid, decoded.id]
+    );
+
+    if (sessionResult.rowCount === 0) {
+      return res.status(401).json({
+        success: false,
+        message: "نشست شما منقضی یا باطل شده است؛ لطفاً دوباره وارد شوید",
+      });
+    }
 
     // دریافت آخرین وضعیت حساب از دیتابیس
     const userResult = await pool.query(
@@ -684,7 +955,7 @@ function requirePermission(permissionKey) {
 
 
 
-app.post("/api/admin/login", async (req, res) => {
+app.post("/api/admin/login", adminLoginLimiter, async (req, res) => {
   try {
     const { username, password } = req.body;
     if (
@@ -988,7 +1259,7 @@ app.put("/api/admin/me", authenticateAdminToken, async (req, res) => {
 
 app.put(
   "/api/admin/me/password",
-  authenticateAdminToken,
+  authenticateAdminToken, adminPasswordChangeLimiter,
   async (req, res) => {
     try {
       const { currentPassword, newPassword } = req.body;
@@ -1076,7 +1347,7 @@ function hashOtp(code) {
 }
 
 // درخواست کد آزمایشی
-app.post("/api/auth/register/request-otp", async (req, res) => {
+app.post("/api/auth/register/request-otp", otpRequestLimiter, async (req, res) => {
   try {
     const { first_name, last_name, phone } = req.body || {};
 
@@ -1114,6 +1385,17 @@ app.post("/api/auth/register/request-otp", async (req, res) => {
         message: "این شماره موبایل قبلاً ثبت شده است",
       });
     }
+
+    // بررسی محدودیت درخواست کد برای این شماره
+const allowed = await checkOtpPhoneLimit(normalizedPhone);
+
+if (!allowed) {
+  return res.status(429).json({
+    success: false,
+    message: "برای این شماره بیش از ۳ بار در ۱۵ دقیقه درخواست کد ثبت شده است. لطفاً بعداً تلاش کنید.",
+  });
+}
+
 
     // حذف درخواست‌های قبلی و منقضی‌شده این شماره
     await pool.query(
@@ -1162,8 +1444,9 @@ app.post("/api/auth/register/request-otp", async (req, res) => {
 
 
 
+
 // بررسی کد و ایجاد حساب کاربری
-app.post("/api/auth/register/verify-otp", async (req, res) => {
+app.post("/api/auth/register/verify-otp", otpVerifyLimiter, async (req, res) => {
   let client;
 
   // دریافت اطلاعات از فرانت‌اند
@@ -1204,7 +1487,10 @@ app.post("/api/auth/register/verify-otp", async (req, res) => {
 
     const otp = otpResult.rows[0];
 
-    if (otp.verified_at || new Date(otp.expires_at) < new Date()) {
+    if (
+      otp.verified_at ||
+      new Date(otp.expires_at) < new Date()
+    ) {
       await client.query("ROLLBACK");
 
       return res.status(400).json({
@@ -1239,7 +1525,10 @@ app.post("/api/auth/register/verify-otp", async (req, res) => {
     }
 
     const existingUser = await client.query(
-      `SELECT id FROM users WHERE phone = $1 LIMIT 1`,
+      `SELECT id
+       FROM users
+       WHERE phone = $1
+       LIMIT 1`,
       [otp.phone]
     );
 
@@ -1270,14 +1559,26 @@ app.post("/api/auth/register/verify-otp", async (req, res) => {
 
     const user = userResult.rows[0];
 
+    // ایجاد نشست اختصاصی برای کاربر جدید
+    const sessionId = require("crypto").randomUUID();
+
     await client.query(
-      `DELETE FROM registration_otps WHERE id = $1`,
+      `INSERT INTO user_sessions
+       (user_id, session_id, expires_at)
+       VALUES ($1, $2, NOW() + INTERVAL '7 days')`,
+      [user.id, sessionId]
+    );
+
+    await client.query(
+      `DELETE FROM registration_otps
+       WHERE id = $1`,
       [verificationId]
     );
 
     await client.query("COMMIT");
 
-    const token = createToken(user);
+    // ساخت توکن متصل به نشست
+    const token = createToken(user, sessionId);
 
     return res.status(201).json({
       success: true,
@@ -1285,7 +1586,6 @@ app.post("/api/auth/register/verify-otp", async (req, res) => {
       token,
       user,
     });
-  
 
   } catch (error) {
     if (client) {
@@ -1319,7 +1619,7 @@ app.post("/api/auth/register/verify-otp", async (req, res) => {
  // ========================================
 
 // درخواست کد ورود
-app.post("/api/auth/login/request-otp", async (req, res) => {
+app.post("/api/auth/login/request-otp", otpRequestLimiter, async (req, res) => {
   try {
     const phone =
       typeof req.body?.phone === "string"
@@ -1356,6 +1656,18 @@ app.post("/api/auth/login/request-otp", async (req, res) => {
         message: "حساب کاربری شما غیرفعال است",
       });
     }
+
+
+    // بررسی محدودیت درخواست کد برای این شماره
+const allowed = await checkOtpPhoneLimit(phone);
+
+if (!allowed) {
+  return res.status(429).json({
+    success: false,
+    message: "برای این شماره بیش از ۳ بار در ۱۵ دقیقه درخواست کد ثبت شده است. لطفاً بعداً تلاش کنید.",
+  });
+}
+
 
     // حذف کدهای قبلی این شماره
     await pool.query(
@@ -1402,8 +1714,9 @@ app.post("/api/auth/login/request-otp", async (req, res) => {
 });
 
 
+
 // تأیید کد ورود
-app.post("/api/auth/login/verify-otp", async (req, res) => {
+app.post("/api/auth/login/verify-otp", otpVerifyLimiter, async (req, res) => {
   let client;
 
   const { verificationId, code } = req.body || {};
@@ -1516,14 +1829,26 @@ app.post("/api/auth/login/verify-otp", async (req, res) => {
       });
     }
 
+    // ایجاد نشست اختصاصی برای این ورود
+    const sessionId = require("crypto").randomUUID();
+
     await client.query(
-      `DELETE FROM registration_otps WHERE id = $1`,
+      `INSERT INTO user_sessions
+       (user_id, session_id, expires_at)
+       VALUES ($1, $2, NOW() + INTERVAL '7 days')`,
+      [user.id, sessionId]
+    );
+
+    await client.query(
+      `DELETE FROM registration_otps
+       WHERE id = $1`,
       [verificationId]
     );
 
     await client.query("COMMIT");
 
-    const token = createToken(user);
+    // ساخت توکن متصل به نشست
+    const token = createToken(user, sessionId);
 
     return res.status(200).json({
       success: true,
@@ -1550,7 +1875,6 @@ app.post("/api/auth/login/verify-otp", async (req, res) => {
     }
   }
 });
-
 
 
 // ========================================
@@ -1611,12 +1935,50 @@ app.get("/api/auth/me", authenticateToken, async (req, res) => {
 // POST /api/auth/logout
 // ========================================
 
-app.post("/api/auth/logout", authenticateToken, (req, res) => {
-  return res.status(200).json({
-    success: true,
-    message: "خروج با موفقیت انجام شد",
-  });
+// خروج کاربر و باطل کردن نشست فعلی
+app.post("/api/auth/logout", authenticateToken, async (req, res) => {
+  try {
+    const sessionId = req.user.sid;
+
+    if (!sessionId) {
+      return res.status(401).json({
+        success: false,
+        message: "نشست معتبر نیست؛ لطفاً دوباره وارد شوید",
+      });
+    }
+
+    const result = await pool.query(
+      `UPDATE user_sessions
+       SET revoked_at = NOW()
+       WHERE session_id = $1
+         AND user_id = $2
+         AND revoked_at IS NULL
+       RETURNING id`,
+      [sessionId, req.user.id]
+    );
+
+    if (result.rowCount === 0) {
+      return res.status(401).json({
+        success: false,
+        message: "این نشست قبلاً باطل شده است",
+      });
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "با موفقیت از حساب کاربری خارج شدید",
+    });
+
+  } catch (error) {
+    console.error("User logout error:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "خروج از حساب با خطا مواجه شد",
+    });
+  }
 });
+
 
 
 
@@ -1927,6 +2289,7 @@ app.get(
     }
   }
 );
+
 
 
 // ذخیره عنوان و وضعیت کلی بخش
@@ -2940,7 +3303,7 @@ app.get("/api/products/:id", async (req, res) => {
 app.post(
   "/api/products",
   authenticateAdminToken,
-  requirePermission("products.create"),
+  requirePermission("products.create"), adminWriteLimiter,
   async (req, res) => {
     const product = normalizeProductData(req.body);
 
@@ -3073,7 +3436,7 @@ app.post(
 app.put(
   "/api/products/:id",
   authenticateAdminToken,
-  requirePermission("products.update"),
+  requirePermission("products.update"), adminWriteLimiter,
   async (req, res) => {
     const client = await pool.connect();
 
@@ -3294,7 +3657,8 @@ if (product.variants.length > 0) {
 // DELETE /api/products/:id
 // ========================================
 
-app.delete("/api/products/:id", authenticateAdminToken, requirePermission("products.delete"),
+app.delete("/api/products/:id", authenticateAdminToken,
+   requirePermission("products.delete"), adminWriteLimiter,
   async (req, res) => {
     try {
       const { id } = req.params;
@@ -3511,8 +3875,8 @@ app.put(
 app.post(
   "/api/categories",
   authenticateAdminToken,
-  requirePermission("categories.create"),
-  upload.single("image"),
+  requirePermission("categories.create"), adminImageUploadLimiter, adminWriteLimiter,
+  upload.single("image"), validateUploadedImages,
   async (req, res) => {
     try {
       const { name, slug, description } = req.body;
@@ -3544,11 +3908,8 @@ app.post(
 // PUT /api/categories/:id
 // ========================================
 
-app.put(
-  "/api/categories/:id",
-  authenticateAdminToken,
-  requirePermission("categories.update"),
-  upload.single("image"),
+app.put("/api/categories/:id", authenticateAdminToken, requirePermission("categories.update"),
+ adminImageUploadLimiter, adminWriteLimiter, upload.single("image"), validateUploadedImages,
   async (req, res) => {
     const client = await pool.connect();
 
@@ -3654,7 +4015,7 @@ app.put(
 
 app.delete(
   "/api/categories/:id",
-  authenticateAdminToken, requirePermission("categories.delete"), async (req, res) => {
+  authenticateAdminToken, requirePermission("categories.delete"), adminWriteLimiter, async (req, res) => {
     try {
       const { id } = req.params;
 
@@ -3719,7 +4080,7 @@ app.delete(
 app.patch(
   "/api/categories/:id/activate",
   authenticateAdminToken,
-  requirePermission("categories.update"),
+  requirePermission("categories.update"), adminWriteLimiter,
   async (req, res) => {
     try {
       const { id } = req.params;
@@ -3887,7 +4248,7 @@ app.get(
 
 app.post(
   "/api/subcategories",
-  authenticateAdminToken, requirePermission("subcategories.create"), async (req, res) => {
+  authenticateAdminToken, requirePermission("subcategories.create"), adminWriteLimiter, async (req, res) => {
     try {
       const subcategory = normalizeSubcategoryData(req.body);
 
@@ -3951,7 +4312,7 @@ app.post(
 
 app.put(
   "/api/subcategories/:id",
-  authenticateAdminToken, requirePermission("subcategories.update"), async (req, res) => {
+  authenticateAdminToken, requirePermission("subcategories.update"), adminWriteLimiter, async (req, res) => {
     try {
       const { id } = req.params;
 
@@ -4032,7 +4393,7 @@ app.put(
 
 app.delete(
   "/api/subcategories/:id",
-  authenticateAdminToken, requirePermission("subcategories.delete"),
+  authenticateAdminToken, requirePermission("subcategories.delete"), adminWriteLimiter,
   async (req, res) => {
     try {
       const { id } = req.params;
@@ -4085,7 +4446,7 @@ app.delete(
 app.patch(
   "/api/subcategories/:id/activate",
   authenticateAdminToken,
-  requirePermission("subcategories.update"),
+  requirePermission("subcategories.update"), adminWriteLimiter,
   async (req, res) => {
     try {
       const { id } = req.params;
@@ -4300,7 +4661,7 @@ app.post("/api/addresses", authenticateToken, async (req, res) => {
 // POST /api/orders
 // ========================================
 
-app.post("/api/orders", authenticateToken, async (req, res) => {
+app.post("/api/orders", authenticateToken, orderCreationLimiter,  async (req, res) => {
   let client;
 
   try {
@@ -5119,6 +5480,167 @@ app.get("/api/orders/my", authenticateToken, async (req, res) => {
 
 
 // ========================================
+// فروش امروز داشبورد مدیریت بر اساس ساعت ایران
+// GET /api/admin/dashboard/today-sales
+// ========================================
+app.get(
+  "/api/admin/dashboard/today-sales",
+  authenticateAdminToken,
+  requirePermission("orders.view"),
+  async (req, res) => {
+    try {
+      const result = await pool.query(`
+        SELECT
+          COALESCE(SUM(o.total_amount), 0) AS today_sales
+        FROM orders o
+        WHERE o.payment_status = 'paid'
+          AND o.status <> 'cancelled'
+          AND EXISTS (
+            SELECT 1
+            FROM payment_attempts pa
+            WHERE pa.order_id = o.id
+              AND pa.status = 'paid'
+              AND pa.verified_at >= (
+                date_trunc(
+                  'day',
+                  NOW() AT TIME ZONE 'Asia/Tehran'
+                ) AT TIME ZONE 'Asia/Tehran'
+              )
+              AND pa.verified_at < (
+                (
+                  date_trunc(
+                    'day',
+                    NOW() AT TIME ZONE 'Asia/Tehran'
+                  ) + INTERVAL '1 day'
+                ) AT TIME ZONE 'Asia/Tehran'
+              )
+          )
+      `);
+
+      return res.status(200).json({
+        success: true,
+        todaySales: result.rows[0].today_sales,
+      });
+    } catch (error) {
+      console.error("Get dashboard today sales error:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "خطا در دریافت فروش امروز",
+      });
+    }
+  }
+);
+
+
+
+ // ========================================
+ // تعداد سفارش‌های جدید داشبورد مدیریت
+ // ========================================
+
+app.get(
+  "/api/admin/dashboard/new-orders",
+  authenticateAdminToken,
+  requirePermission("orders.view"),
+  async (req, res) => {
+    try {
+      const result = await pool.query(`
+        SELECT COUNT(*)::INTEGER AS new_orders
+FROM orders
+WHERE status = 'pending'
+  AND status <> 'cancelled';
+      `);
+
+      return res.status(200).json({
+        success: true,
+        newOrders: result.rows[0].new_orders,
+      });
+    } catch (error) {
+      console.error("Get dashboard new orders error:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "خطا در دریافت تعداد سفارش‌های جدید",
+      });
+    }
+  }
+);
+
+
+// ========================================
+// آمار محصولات داشبورد مدیریت
+// GET /api/admin/dashboard/product-stats
+// ========================================
+
+app.get(
+  "/api/admin/dashboard/product-stats",
+  authenticateAdminToken,
+  requirePermission("inventory.view_alerts"),
+  async (req, res) => {
+    try {
+      const result = await pool.query(`
+        WITH product_stock_stats AS (
+          SELECT
+            p.id,
+            p.stock,
+            COUNT(v.id) FILTER (
+              WHERE v.is_active = true
+            ) AS active_variants,
+
+            COUNT(v.id) FILTER (
+              WHERE v.is_active = true
+                AND COALESCE(v.stock, 0) = 0
+            ) AS out_of_stock_variants
+
+          FROM products p
+          LEFT JOIN product_variants v
+            ON v.product_id = p.id
+          WHERE p.is_active = true
+          GROUP BY p.id, p.stock
+        )
+
+        SELECT
+          COUNT(*)::INTEGER AS total_products,
+
+          COUNT(*) FILTER (
+            WHERE
+              (
+                active_variants > 0
+                AND out_of_stock_variants = active_variants
+              )
+              OR
+              (
+                active_variants = 0
+                AND COALESCE(stock, 0) = 0
+              )
+          )::INTEGER AS out_of_stock_products,
+
+          COALESCE(
+            SUM(out_of_stock_variants), 0
+          )::INTEGER AS out_of_stock_variants
+
+        FROM product_stock_stats
+      `);
+
+      return res.status(200).json({
+        success: true,
+        totalProducts: result.rows[0].total_products,
+        outOfStockProducts: result.rows[0].out_of_stock_products,
+        outOfStockVariants: result.rows[0].out_of_stock_variants,
+      });
+    } catch (error) {
+      console.error("Get dashboard product stats error:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "خطا در دریافت آمار محصولات",
+      });
+    }
+  }
+);
+
+
+// ========================================
 // دریافت، جست‌وجو و فیلتر سفارش‌ها برای پنل مدیریت
 // ========================================
 
@@ -5416,7 +5938,205 @@ app.get("/api/admin/orders", authenticateAdminToken, requirePermission("orders.v
 );
 
 
+app.get(
+  "/api/admin/dashboard/analytics",
+  authenticateAdminToken,
+  requirePermission("orders.view"),
+  async (req, res) => {
+    try {
+      const allowedRanges = {
+        today: {
+          start: "0 days",
+          bucket: "day",
+          step: "1 day",
+        },
+        "7d": {
+          start: "6 days",
+          bucket: "day",
+          step: "1 day",
+        },
+        "30d": {
+          start: "29 days",
+          bucket: "day",
+          step: "1 day",
+        },
+        "3m": {
+          start: "3 months",
+          bucket: "week",
+          step: "1 week",
+        },
+        "6m": {
+          start: "6 months",
+          bucket: "week",
+          step: "1 week",
+        },
+        "1y": {
+          start: "1 year",
+          bucket: "month",
+          step: "1 month",
+        },
+      };
 
+      const range = req.query.range || "7d";
+      const config = allowedRanges[range];
+
+      if (!config) {
+        return res.status(400).json({
+          success: false,
+          message: "بازه زمانی نامعتبر است",
+        });
+      }
+
+      const query = `
+        WITH bounds AS (
+          SELECT
+            date_trunc(
+              'day',
+              NOW() AT TIME ZONE 'Asia/Tehran'
+            ) - INTERVAL '${config.start}' AS start_local,
+            NOW() AT TIME ZONE 'Asia/Tehran' AS end_local
+        ),
+
+        paid_orders AS (
+          SELECT
+            o.id,
+            o.total_amount,
+            MIN(pa.verified_at) AS paid_at
+          FROM orders o
+          INNER JOIN payment_attempts pa
+            ON pa.order_id = o.id
+          CROSS JOIN bounds b
+          WHERE
+            pa.status = 'paid'
+            AND pa.verified_at IS NOT NULL
+            AND o.payment_status = 'paid'
+            AND o.status <> 'cancelled'
+            AND pa.verified_at >= (
+              b.start_local AT TIME ZONE 'Asia/Tehran'
+            )
+            AND pa.verified_at <= (
+              b.end_local AT TIME ZONE 'Asia/Tehran'
+            )
+          GROUP BY o.id, o.total_amount
+        ),
+
+        order_stats AS (
+          SELECT
+            COUNT(*)::INTEGER AS total_orders,
+            COUNT(*) FILTER (
+              WHERE status = 'cancelled'
+            )::INTEGER AS cancelled_orders
+          FROM orders o
+          CROSS JOIN bounds b
+          WHERE
+            o.created_at >= (
+              b.start_local AT TIME ZONE 'Asia/Tehran'
+            )
+            AND o.created_at <= (
+              b.end_local AT TIME ZONE 'Asia/Tehran'
+            )
+        ),
+
+        sales_stats AS (
+          SELECT
+            COALESCE(SUM(total_amount), 0) AS total_sales,
+            COUNT(*)::INTEGER AS paid_orders_count,
+            COALESCE(AVG(total_amount), 0) AS average_order_amount
+          FROM paid_orders
+        ),
+
+        chart_series AS (
+          SELECT generate_series(
+            date_trunc('${config.bucket}', start_local),
+            date_trunc('${config.bucket}', end_local),
+            INTERVAL '${config.step}'
+          ) AS bucket
+          FROM bounds
+        ),
+
+        sales_chart AS (
+          SELECT
+            date_trunc(
+              '${config.bucket}',
+              paid_at AT TIME ZONE 'Asia/Tehran'
+            ) AS bucket,
+            SUM(total_amount) AS sales
+          FROM paid_orders
+          GROUP BY 1
+        ),
+
+        orders_chart AS (
+          SELECT
+            date_trunc(
+              '${config.bucket}',
+              o.created_at AT TIME ZONE 'Asia/Tehran'
+            ) AS bucket,
+            COUNT(*)::INTEGER AS orders_count
+          FROM orders o
+          CROSS JOIN bounds b
+          WHERE
+            o.created_at >= (
+              b.start_local AT TIME ZONE 'Asia/Tehran'
+            )
+            AND o.created_at <= (
+              b.end_local AT TIME ZONE 'Asia/Tehran'
+            )
+          GROUP BY 1
+        )
+
+        SELECT
+          (SELECT total_orders FROM order_stats) AS total_orders,
+          (SELECT cancelled_orders FROM order_stats) AS cancelled_orders,
+          (SELECT total_sales FROM sales_stats) AS total_sales,
+          (SELECT paid_orders_count FROM sales_stats) AS paid_orders,
+          (SELECT average_order_amount FROM sales_stats) AS average_order_amount,
+
+          COALESCE(
+            (
+              SELECT json_agg(
+                json_build_object(
+                  'date',
+                  CASE
+                    WHEN '${config.bucket}' = 'month'
+                      THEN to_char(cs.bucket, 'YYYY-MM')
+                    ELSE to_char(cs.bucket, 'YYYY-MM-DD')
+                  END,
+                  'sales', COALESCE(sc.sales, 0),
+                  'orders', COALESCE(oc.orders_count, 0)
+                )
+                ORDER BY cs.bucket
+              )
+              FROM chart_series cs
+              LEFT JOIN sales_chart sc ON sc.bucket = cs.bucket
+              LEFT JOIN orders_chart oc ON oc.bucket = cs.bucket
+            ),
+            '[]'::json
+          ) AS chart
+      `;
+
+      const result = await pool.query(query);
+      const stats = result.rows[0];
+
+      return res.status(200).json({
+        success: true,
+        range,
+        totalSales: Number(stats.total_sales),
+        totalOrders: stats.total_orders,
+        paidOrders: stats.paid_orders,
+        cancelledOrders: stats.cancelled_orders,
+        averageOrderAmount: Number(stats.average_order_amount),
+        chart: stats.chart,
+      });
+    } catch (error) {
+      console.error("Get dashboard analytics error:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "خطا در دریافت گزارش‌های تحلیلی",
+      });
+    }
+  }
+);
 
 
 // دریافت جزئیات یک سفارش توسط مدیر
@@ -5450,6 +6170,9 @@ app.get("/api/admin/orders/:id", authenticateAdminToken, requirePermission("orde
           o.total_amount,
           o.status,
           o.payment_status,
+          o.refund_status,
+          o.refund_amount,
+          o.refunded_at,
           o.stock_reserved,
           o.created_at,
           o.updated_at,
@@ -5533,7 +6256,7 @@ app.get("/api/admin/orders/:id", authenticateAdminToken, requirePermission("orde
 app.patch(
   "/api/admin/orders/:id/status",
   authenticateAdminToken,
-  requirePermission("orders.change_status"),
+  requirePermission("orders.change_status"), adminWriteLimiter,
   async (req, res) => {
     const client = await pool.connect();
     let transactionStarted = false;
@@ -5542,6 +6265,7 @@ app.patch(
       const orderId = req.params.id;
       const { status, note } = req.body;
 
+      // اعتبارسنجی شناسه سفارش
       if (!/^[1-9]\d*$/.test(orderId)) {
         return res.status(400).json({
           success: false,
@@ -5549,6 +6273,7 @@ app.patch(
         });
       }
 
+      // وضعیت‌های معتبر
       const allowedStatuses = [
         "pending",
         "processing",
@@ -5564,6 +6289,7 @@ app.patch(
         });
       }
 
+      // اعتبارسنجی یادداشت
       if (
         note !== undefined &&
         note !== null &&
@@ -5578,6 +6304,7 @@ app.patch(
       await client.query("BEGIN");
       transactionStarted = true;
 
+      // دریافت سفارش و قفل کردن آن برای جلوگیری از تغییر هم‌زمان
       const orderResult = await client.query(
         `SELECT
            id,
@@ -5604,27 +6331,28 @@ app.patch(
       const order = orderResult.rows[0];
       const oldStatus = order.status;
 
-      if (oldStatus === status) {
+      // ترتیب مجاز تغییر وضعیت سفارش
+      const allowedTransitions = {
+        pending: ["processing", "cancelled"],
+        processing: ["shipped", "cancelled"],
+        shipped: ["delivered"],
+        delivered: [],
+        cancelled: [],
+      };
+
+      // بررسی مجاز بودن تغییر وضعیت
+      if (!allowedTransitions[oldStatus]?.includes(status)) {
         await client.query("ROLLBACK");
         transactionStarted = false;
 
         return res.status(400).json({
           success: false,
-          message: "سفارش در همین وضعیت قرار دارد",
+          message:
+            "تغییر وضعیت انتخاب‌شده مجاز نیست. مراحل سفارش باید به‌ترتیب طی شوند.",
         });
       }
 
-      // سفارش لغوشده دوباره به جریان پردازش برنمی‌گردد.
-      if (oldStatus === "cancelled") {
-        await client.query("ROLLBACK");
-        transactionStarted = false;
-
-        return res.status(400).json({
-          success: false,
-          message: "سفارش لغوشده قابل تغییر وضعیت نیست",
-        });
-      }
-
+      // آماده‌سازی، ارسال و تحویل فقط برای سفارش پرداخت‌شده
       if (
         ["processing", "shipped", "delivered"].includes(status) &&
         order.payment_status !== "paid"
@@ -5638,15 +6366,13 @@ app.patch(
         });
       }
 
-      // لغو سفارش پرداخت‌نشده و آزادسازی رزرو
-      if (
-        status === "cancelled" &&
-        order.payment_status !== "paid" &&
-        order.stock_reserved
-      ) {
-        await restoreOrderStock(client, orderId);
-      }
+     // لغو سفارش و آزادسازی موجودی رزروشده
+// برای سفارش‌های پرداخت‌شده و پرداخت‌نشده
+if (status === "cancelled" && order.stock_reserved) {
+  await restoreOrderStock(client, orderId);
+}
 
+      // به‌روزرسانی وضعیت سفارش
       const updatedOrder = await client.query(
         `UPDATE orders
          SET status = $1,
@@ -5662,6 +6388,7 @@ app.patch(
         [status, orderId]
       );
 
+      // ثبت تاریخچه تغییر وضعیت
       await client.query(
         `INSERT INTO order_status_history (
            order_id,
@@ -5704,6 +6431,126 @@ app.patch(
     }
   }
 );
+
+
+
+// ========================================
+// ثبت بازپرداخت سفارش توسط مدیر
+// PATCH /api/admin/orders/:id/refund
+// ========================================
+
+app.patch(
+  "/api/admin/orders/:id/refund",
+  authenticateAdminToken,
+  requirePermission("orders.change_status"), adminWriteLimiter,
+  async (req, res) => {
+    const client = await pool.connect();
+    let transactionStarted = false;
+
+    try {
+      const orderId = req.params.id;
+
+      if (!/^[1-9]\d*$/.test(orderId)) {
+        return res.status(400).json({
+          success: false,
+          message: "شناسه سفارش نامعتبر است",
+        });
+      }
+
+      await client.query("BEGIN");
+      transactionStarted = true;
+
+      // قفل سفارش برای جلوگیری از ثبت هم‌زمان یا تکراری
+      const orderResult = await client.query(
+        `SELECT
+           id,
+           status,
+           payment_status,
+           refund_status,
+           refund_amount
+         FROM orders
+         WHERE id = $1
+         FOR UPDATE`,
+        [orderId]
+      );
+
+      if (orderResult.rowCount === 0) {
+        await client.query("ROLLBACK");
+        transactionStarted = false;
+
+        return res.status(404).json({
+          success: false,
+          message: "سفارش موردنظر پیدا نشد",
+        });
+      }
+
+      const order = orderResult.rows[0];
+
+      // فقط سفارش لغوشده و پرداخت‌شده که بازپرداختش در انتظار است
+      if (
+        order.status !== "cancelled" ||
+        order.payment_status !== "paid" ||
+        order.refund_status !== "pending"
+      ) {
+        await client.query("ROLLBACK");
+        transactionStarted = false;
+
+        return res.status(409).json({
+          success: false,
+          message: "این سفارش شرایط ثبت بازپرداخت را ندارد یا قبلاً ثبت شده است",
+        });
+      }
+
+      const result = await client.query(
+        `UPDATE orders
+         SET refund_status = 'refunded',
+             payment_status = 'refunded',
+             refunded_at = NOW(),
+             updated_at = NOW()
+         WHERE id = $1
+           AND status = 'cancelled'
+           AND payment_status = 'paid'
+           AND refund_status = 'pending'
+         RETURNING
+           id,
+           payment_status,
+           refund_status,
+           refund_amount,
+           refunded_at`,
+        [orderId]
+      );
+
+      if (result.rowCount === 0) {
+        throw new Error("ثبت بازپرداخت انجام نشد");
+      }
+
+      await client.query("COMMIT");
+      transactionStarted = false;
+
+      return res.status(200).json({
+        success: true,
+        message: "بازپرداخت با موفقیت ثبت شد",
+        order: result.rows[0],
+      });
+
+    } catch (error) {
+      if (transactionStarted) {
+        await client.query("ROLLBACK").catch(() => {});
+      }
+
+      console.error("خطا در ثبت بازپرداخت سفارش:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "خطا در ثبت بازپرداخت",
+      });
+
+    } finally {
+      client.release();
+    }
+  }
+);
+
 
 
 // دریافت تاریخچه تغییرات یک سفارش توسط مدیر
@@ -6121,7 +6968,7 @@ const ordersResult = await pool.query(
 app.patch(
   "/api/admin/customers/:id/status",
   authenticateAdminToken,
-  requirePermission("customers.manage"),
+  requirePermission("customers.manage"), adminWriteLimiter,
   async (req, res) => {
     const customerId = Number(req.params.id);
     const { isActive } = req.body;
@@ -6920,7 +7767,7 @@ app.post(
   "/api/admin/managers",
   authenticateAdminToken,
   requireAdmin,
-  requirePermission("admins.create"),
+  requirePermission("admins.create"), adminWriteLimiter,
   async (req, res) => {
     try {
       const { username, password, fullName, role } = req.body;
@@ -7035,7 +7882,7 @@ app.put(
   "/api/admin/managers/:adminId/permissions",
   authenticateAdminToken,
   requireAdmin,
-  requirePermission("admins.permissions.manage"),
+  requirePermission("admins.permissions.manage"), adminWriteLimiter,
   async (req, res) => {
     const client = await pool.connect();
 
@@ -7150,7 +7997,7 @@ app.put(
   "/api/admin/managers/:adminId",
   authenticateAdminToken,
   requireAdmin,
-  requirePermission("admins.update"),
+  requirePermission("admins.update"), adminWriteLimiter,
   async (req, res) => {
     try {
       const adminId = req.params.adminId;
@@ -7219,7 +8066,7 @@ app.patch(
   "/api/admin/managers/:adminId/deactivate",
   authenticateAdminToken,
   requireAdmin,
-  requirePermission("admins.deactivate"),
+  requirePermission("admins.deactivate"), adminWriteLimiter,
   async (req, res) => {
     try {
       const adminId = req.params.adminId;
@@ -7485,7 +8332,8 @@ app.patch(
 // START ZARINPAL PAYMENT
 // ===============================
 
-app.post("/api/payments/zarinpal/request", authenticateToken, async (req, res) => {
+app.post("/api/payments/zarinpal/request", authenticateToken, paymentRequestLimiter,
+ async (req, res) => {
   const client = await pool.connect();
   let transactionStarted = false;
 
@@ -7936,20 +8784,22 @@ if (lockedOrder.status === "cancelled") {
   await client.query(
     `UPDATE orders
      SET payment_status = 'paid',
+         refund_status = 'pending',
+         refund_amount = total_amount,
          updated_at = NOW()
-     WHERE id = $1`,
+     WHERE id = $1
+       AND status = 'cancelled'`,
     [attempt.order_id]
   );
-
-  await syncCouponUsageCount(client, attempt.order_id);
 
   await client.query("COMMIT");
   transactionStarted = false;
 
   return res.redirect(
-    getPaymentResultUrl("success", attempt.order_id)
+    getPaymentResultUrl("refund_pending", attempt.order_id)
   );
 }
+
 
 // اگر قبلاً پرداخت شده، callback تکراری است.
 if (lockedOrder.payment_status === "paid") {
@@ -8015,23 +8865,21 @@ await consumeOrderStockReservation(client, attempt.order_id);
 
 
 
-
-
 // برگرداندن موجودی رزروشده؛ فقط داخل تراکنش دیتابیس فراخوانی شود.
 async function restoreOrderStock(client, orderId) {
-  // فقط رزروهای آزاد‌نشده سفارش‌های پرداخت‌نشده یا ناموفق آزاد می‌شوند.
+  // فقط یک بار رزرو سفارش آزاد می‌شود؛
+  // پرداخت‌شده یا پرداخت‌نشده بودن سفارش تفاوتی ندارد.
   const reservationResult = await client.query(
     `UPDATE orders
      SET stock_reserved = FALSE,
          updated_at = NOW()
      WHERE id = $1
        AND stock_reserved = TRUE
-       AND payment_status IS DISTINCT FROM 'paid'
      RETURNING id`,
     [orderId]
   );
 
-  // اگر رزرو قبلاً آزاد شده یا سفارش پرداخت شده باشد، کاری نمی‌کنیم.
+  // اگر رزرو قبلاً آزاد شده باشد، موجودی دوباره برنمی‌گردد.
   if (reservationResult.rowCount === 0) {
     return false;
   }
@@ -8107,6 +8955,10 @@ async function restoreOrderStock(client, orderId) {
 
   return true;
 }
+
+
+
+
 
 // همگام‌سازی تعداد استفاده از کوپن بر اساس سفارش‌های پرداخت‌شده
 async function syncCouponUsageCount(client, orderId) {
@@ -9746,7 +10598,8 @@ const discountAdminRead = [
 const discountAdminWrite = [
   authenticateAdminToken,
   requireAdmin,
-  requirePermission("pages.update")
+  requirePermission("pages.update"),
+  adminWriteLimiter
 ];
 
 // تبدیل کد تخفیف به حروف بزرگ
@@ -10344,8 +11197,8 @@ app.delete(
 
 app.post(
   "/api/admin/discounts/campaigns/upload-banner",
-  discountAdminWrite,
-  upload.single("image"),
+  discountAdminWrite, adminImageUploadLimiter,
+  upload.single("image"), validateUploadedImages,
   async (req, res) => {
     try {
       if (!req.file) {
@@ -10378,8 +11231,9 @@ app.post(
 app.post(
   "/api/admin/upload",
   authenticateAdminToken,
-  requireAdmin,
+  requireAdmin, adminImageUploadLimiter,
   upload.array("images", 10),
+  validateUploadedImages,
   async (req, res) => {
     try {
       if (!req.files || req.files.length === 0) {
@@ -10393,22 +11247,29 @@ app.post(
         url: `/uploads/${file.filename}`,
       }));
 
-      res.json({
+      return res.json({
         success: true,
-        message: "تصویر با موفقیت آپلود شد",
+        message: "تصاویر با موفقیت آپلود شدند",
         images,
       });
     } catch (error) {
       console.error("Collection image upload error:", error);
 
-      res.status(500).json({
+      if (req.files) {
+        await Promise.all(
+          req.files.map((file) =>
+            fsp.unlink(file.path).catch(() => {})
+          )
+        );
+      }
+
+      return res.status(500).json({
         success: false,
         message: "خطا در آپلود تصویر",
       });
     }
   }
 );
-
 
 
 // دریافت جشنواره‌های فعال برای نمایش در سایت
@@ -10848,7 +11709,8 @@ app.get("/api/shipping-settings", async (req, res) => {
 // 6. بررسی اعتبار کد تخفیف برای مشتری
 // ==========================================
 
-app.post("/api/discounts/validate-coupon", async (req, res) => {
+app.post("/api/discounts/validate-coupon", couponValidationLimiter,
+ async (req, res) => {
   try {
     const code = normalizeCouponCode(req.body.code);
     const orderAmount = Number(req.body.order_amount);
@@ -11033,8 +11895,8 @@ app.get(
 app.put(
   "/api/admin/homepage/header-settings",
   authenticateAdminToken,
-  requirePermission("pages.update"),
-  upload.single("logo"),
+  requirePermission("pages.update"), adminImageUploadLimiter,
+  upload.single("logo"), validateUploadedImages,
   async (req, res) => {
     try {
       const logo_type = req.body.logo_type;
@@ -11359,6 +12221,136 @@ app.delete(
     }
   }
 );
+
+
+// ========================================
+// دریافت تاریخچه فعالیت مدیران
+// ========================================
+
+app.get(
+  "/api/admin/activity",
+  authenticateAdminToken,
+  requirePermission("activity.view"),
+  async (req, res) => {
+    try {
+      const page = Math.max(
+        1,
+        parseInt(req.query.page, 10) || 1
+      );
+
+      const limit = Math.min(
+        100,
+        Math.max(1, parseInt(req.query.limit, 10) || 20)
+      );
+
+      const offset = (page - 1) * limit;
+
+      const { adminId, method, statusCode } = req.query;
+
+      const conditions = [];
+      const values = [];
+
+      if (adminId) {
+        const parsedAdminId = Number(adminId);
+
+        if (!Number.isInteger(parsedAdminId) || parsedAdminId <= 0) {
+          return res.status(400).json({
+            success: false,
+            message: "شناسه مدیر معتبر نیست",
+          });
+        }
+
+        values.push(parsedAdminId);
+        conditions.push(`l.admin_id = $${values.length}`);
+      }
+
+      if (method) {
+        const allowedMethods = ["GET", "POST", "PUT", "PATCH", "DELETE"];
+
+        const normalizedMethod = method.toUpperCase();
+
+        if (!allowedMethods.includes(normalizedMethod)) {
+          return res.status(400).json({
+            success: false,
+            message: "نوع درخواست معتبر نیست",
+          });
+        }
+
+        values.push(normalizedMethod);
+        conditions.push(`l.method = $${values.length}`);
+      }
+
+      if (statusCode) {
+        const parsedStatus = Number(statusCode);
+
+        if (!Number.isInteger(parsedStatus) || parsedStatus < 100 || parsedStatus > 599) {
+          return res.status(400).json({
+            success: false,
+            message: "کد وضعیت معتبر نیست",
+          });
+        }
+
+        values.push(parsedStatus);
+        conditions.push(`l.status_code = $${values.length}`);
+      }
+
+      const whereClause = conditions.length
+        ? `WHERE ${conditions.join(" AND ")}`
+        : "";
+
+      const countResult = await pool.query(
+        `SELECT COUNT(*)::INTEGER AS total
+         FROM admin_activity_logs l
+         ${whereClause}`,
+        values
+      );
+
+      const total = countResult.rows[0].total;
+
+      const logsResult = await pool.query(
+        `SELECT
+           l.id,
+           l.admin_id,
+           a.full_name,
+           a.username,
+           l.action,
+           l.method,
+           l.endpoint,
+           l.status_code,
+           l.ip_address,
+           l.user_agent,
+           l.details,
+           l.created_at
+         FROM admin_activity_logs l
+         LEFT JOIN admin_users a ON a.id = l.admin_id
+         ${whereClause}
+         ORDER BY l.created_at DESC, l.id DESC
+         LIMIT $${values.length + 1}
+         OFFSET $${values.length + 2}`,
+        [...values, limit, offset]
+      );
+
+      return res.status(200).json({
+        success: true,
+        logs: logsResult.rows,
+        pagination: {
+          page,
+          limit,
+          total,
+          totalPages: Math.ceil(total / limit),
+        },
+      });
+    } catch (error) {
+      console.error("Get admin activity error:", error);
+
+      return res.status(500).json({
+        success: false,
+        message: "خطا در دریافت تاریخچه فعالیت‌ها",
+      });
+    }
+  }
+);
+
 
 
 

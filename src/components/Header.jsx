@@ -112,19 +112,20 @@ function Header() {
           w-full
           flex-col
           gap-3
-          bg-white
+          bg-[var(--site-background)]
           px-4
           py-3
-
           md:px-10
           md:py-6
-
           lg:px-14
           lg:py-5
-
           xl:px-16
           xl:py-3
         "
+        style={{
+          borderRadius: "var(--site-radius)",
+          color: "var(--site-text)",
+        }}
       >
         <div className="flex flex-col gap-5 xl:gap-3">
           {/* Top Row */}
@@ -161,12 +162,9 @@ function Header() {
                 text-2xl
                 font-semibold
                 tracking-wide
-                text-[#3B3030]
-
+                text-[var(--site-primary)]
                 md:text-3xl
-
                 lg:text-[42px]
-
                 xl:text-[38px]
               "
             >
@@ -200,20 +198,18 @@ function Header() {
                     flex
                     items-center
                     justify-center
-                    rounded-full
-                    bg-[#E9DAD5]
+                    rounded-[var(--site-radius)]
+                    bg-[var(--site-secondary)]
                     transition
-                    hover:bg-[#C98F92]/30
-
+                    hover:opacity-80
                     lg:h-11
                     lg:w-11
-
                     xl:h-10
                     xl:w-10
                   "
                 >
                   {isLoggedIn ? (
-                    <span className="text-lg font-semibold text-[#3B3030]">
+                    <span className="text-lg font-semibold text-[var(--site-primary)]">
                       {user?.fullName?.trim()?.charAt(0) || "ک"}
                     </span>
                   ) : (
@@ -221,8 +217,7 @@ function Header() {
                       className="
                         h-5
                         w-5
-                        text-[#3B3030]
-
+                        text-[var(--site-primary)]
                         lg:h-5
                         lg:w-5
                       "
@@ -239,10 +234,10 @@ function Header() {
                       z-50
                       mt-2
                       w-52
-                      rounded-xl
+                      rounded-[var(--site-radius)]
                       border
-                      border-[#E9DAD5]
-                      bg-white
+                      border-[var(--site-secondary)]
+                      bg-[var(--site-background)]
                       p-3
                       shadow-lg
                     "
@@ -254,18 +249,21 @@ function Header() {
                         setProfileOpen(false);
                         navigate("/account");
                       }}
-                      className="w-full rounded-lg px-3 py-2 text-right transition hover:bg-[#FFF9F5]"
+                      className="w-full rounded-[var(--site-radius)] px-3 py-2 text-right transition hover:opacity-80"
                     >
-                      <p className="truncate font-medium text-[#3B3030]">
+                      <p className="truncate font-medium text-[var(--site-primary)]">
                         {user?.fullName}
                       </p>
 
-                      <p className="mt-1 text-sm text-[#857676]" dir="ltr">
+                      <p
+                        className="mt-1 text-sm opacity-70"
+                        dir="ltr"
+                      >
                         {user?.phone}
                       </p>
                     </button>
 
-                    <div className="my-3 border-t border-[#E9DAD5]" />
+                    <div className="my-3 border-t border-[var(--site-secondary)]" />
 
                     <button
                       type="button"
@@ -278,13 +276,13 @@ function Header() {
                         w-full
                         items-center
                         gap-2
-                        rounded-lg
+                        rounded-[var(--site-radius)]
                         px-3
                         py-2
                         text-sm
-                        text-[#A9686C]
+                        text-[var(--site-accent)]
                         transition
-                        hover:bg-[#FFF9F5]
+                        hover:opacity-80
                       "
                     >
                       <FiLogOut size={17} />
@@ -304,15 +302,12 @@ function Header() {
                   w-7
                   items-center
                   justify-center
-                  rounded-full
-                  bg-[#E9DAD5]
-
+                  rounded-[var(--site-radius)]
+                  bg-[var(--site-secondary)]
                   md:h-10
                   md:w-10
-
                   lg:h-11
                   lg:w-11
-
                   xl:h-10
                   xl:w-10
                 "
@@ -321,10 +316,9 @@ function Header() {
                   className="
                     h-4
                     w-4
-
+                    text-[var(--site-primary)]
                     md:h-6
                     md:w-6
-
                     lg:h-5
                     lg:w-5
                   "
@@ -341,14 +335,12 @@ function Header() {
                     items-center
                     justify-center
                     rounded-full
-                    bg-[#C98F92]
+                    bg-[var(--site-accent)]
                     text-[7px]
                     text-white
-
                     md:h-5
                     md:w-5
                     md:text-[9px]
-
                     lg:h-5
                     lg:w-5
                   "

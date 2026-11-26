@@ -1,7 +1,6 @@
 
 import { useEffect, useState } from "react";
 import {
-  FiHome,
   FiGrid,
   FiHeart,
   FiShoppingBag,
@@ -60,9 +59,13 @@ function MobileMenu({ isOpen, onClose, logo }) {
   );
 
   const linkClass =
-    "flex items-center gap-4 rounded-xl px-3 py-4 text-sm text-[#3B3030] transition hover:bg-[#FFF9F5] md:text-lg";
+    "flex items-center gap-4 px-3 py-4 text-sm transition hover:opacity-70 md:text-lg";
 
-  const iconClass = "text-[#C98F92] md:h-8 md:w-8";
+  const iconClass = "md:h-8 md:w-8";
+
+  const radiusStyle = {
+    borderRadius: "var(--site-radius)",
+  };
 
   function handleLinkClick() {
     onClose();
@@ -77,9 +80,17 @@ function MobileMenu({ isOpen, onClose, logo }) {
 
   function renderLink(item, child = false) {
     const isExternal = /^https?:\/\//i.test(item.link);
+
     const className = child
-      ? "flex items-center gap-3 rounded-lg px-3 py-3 text-sm text-[#857676] transition hover:bg-[#FFF9F5] hover:text-[#A9686C]"
+      ? "flex items-center gap-3 px-3 py-3 text-sm transition hover:opacity-70"
       : linkClass;
+
+    const style = {
+      ...radiusStyle,
+      color: child
+        ? "var(--site-text)"
+        : "var(--site-primary)",
+    };
 
     if (isExternal) {
       return (
@@ -90,6 +101,7 @@ function MobileMenu({ isOpen, onClose, logo }) {
           rel="noreferrer"
           onClick={handleLinkClick}
           className={className}
+          style={style}
         >
           {item.label}
         </a>
@@ -102,6 +114,7 @@ function MobileMenu({ isOpen, onClose, logo }) {
         to={item.link || "/"}
         onClick={handleLinkClick}
         className={className}
+        style={style}
       >
         {item.label}
       </Link>
@@ -118,10 +131,17 @@ function MobileMenu({ isOpen, onClose, logo }) {
         <div key={item.id}>
           {children.length > 0 ? (
             <>
-              <div className="px-3 py-2 text-sm font-medium text-[#3B3030]">
+              <div
+                className="px-3 py-2 text-sm font-medium"
+                style={{ color: "var(--site-primary)" }}
+              >
                 {item.label}
               </div>
-              <div className="mr-3 border-r border-[#E9DAD5] pr-3">
+
+              <div
+                className="mr-3 border-r pr-3"
+                style={{ borderColor: "var(--site-secondary)" }}
+              >
                 {children.map((child) => renderLink(child, true))}
               </div>
             </>
@@ -144,11 +164,19 @@ function MobileMenu({ isOpen, onClose, logo }) {
 
       <div
         dir="rtl"
-        className={`fixed right-0 top-0 z-[70] h-full w-[280px] overflow-y-auto bg-white shadow-xl transition-transform duration-300 ease-out md:w-[400px] ${
+        className={`fixed right-0 top-0 z-[70] h-full w-[280px] overflow-y-auto shadow-xl transition-transform duration-300 ease-out md:w-[400px] ${
           isOpen ? "translate-x-0" : "translate-x-full"
         }`}
+        style={{
+          backgroundColor: "var(--site-background)",
+          color: "var(--site-text)",
+          borderRadius: "0 var(--site-radius) var(--site-radius) 0",
+        }}
       >
-        <div className="flex items-center justify-between border-b border-[#E9DAD5] px-5 py-5">
+        <div
+          className="flex items-center justify-between border-b px-5 py-5"
+          style={{ borderColor: "var(--site-secondary)" }}
+        >
           {logo?.logo_type === "image" && logo?.logo_image_url ? (
             <img
               src={
@@ -158,11 +186,15 @@ function MobileMenu({ isOpen, onClose, logo }) {
               }
               alt="Poshen"
               className={`w-auto object-contain ${
-  mobileLogoSizes[logo?.logo_size] || mobileLogoSizes.medium
-}`}
+                mobileLogoSizes[logo?.logo_size] ||
+                mobileLogoSizes.medium
+              }`}
             />
           ) : (
-            <h2 className="font-serif text-xl font-semibold text-[#3B3030] md:text-2xl">
+            <h2
+              className="font-serif text-xl font-semibold md:text-2xl"
+              style={{ color: "var(--site-primary)" }}
+            >
               {logo?.logo_text || "poshen"}
             </h2>
           )}
@@ -171,7 +203,12 @@ function MobileMenu({ isOpen, onClose, logo }) {
             type="button"
             onClick={onClose}
             aria-label="بستن منو"
-            className="flex h-8 w-8 items-center justify-center rounded-full bg-[#FFF9F5]"
+            className="flex h-8 w-8 items-center justify-center"
+            style={{
+              ...radiusStyle,
+              backgroundColor: "var(--site-secondary)",
+              color: "var(--site-primary)",
+            }}
           >
             <FiX size={18} className="md:h-7 md:w-7" />
           </button>
@@ -191,17 +228,26 @@ function MobileMenu({ isOpen, onClose, logo }) {
                 onClick={() => setProductsOpen((prev) => !prev)}
                 aria-expanded={productsOpen}
                 className={`${linkClass} w-full justify-between text-right`}
+                style={{
+                  ...radiusStyle,
+                  color: "var(--site-primary)",
+                }}
               >
                 <span className="flex items-center gap-4">
-                  <FiShoppingBag size={19} className={iconClass} />
+                  <FiShoppingBag
+                    size={19}
+                    className={iconClass}
+                    style={{ color: "var(--site-accent)" }}
+                  />
                   محصولات
                 </span>
 
                 <FiChevronDown
                   size={18}
-                  className={`text-[#C98F92] transition-transform ${
+                  className={`transition-transform ${
                     productsOpen ? "rotate-180" : ""
                   }`}
+                  style={{ color: "var(--site-accent)" }}
                 />
               </button>
 
@@ -213,8 +259,13 @@ function MobileMenu({ isOpen, onClose, logo }) {
                 }`}
               >
                 <div className="overflow-hidden">
-                  <div className="mr-5 border-r border-[#E9DAD5] py-1 pr-3">
-                    {productItems.map((item) => renderLink(item, true))}
+                  <div
+                    className="mr-5 border-r py-1 pr-3"
+                    style={{ borderColor: "var(--site-secondary)" }}
+                  >
+                    {productItems.map((item) =>
+                      renderLink(item, true)
+                    )}
                   </div>
                 </div>
               </div>
@@ -228,17 +279,26 @@ function MobileMenu({ isOpen, onClose, logo }) {
                 onClick={() => setCategoriesOpen((prev) => !prev)}
                 aria-expanded={categoriesOpen}
                 className={`${linkClass} w-full justify-between text-right`}
+                style={{
+                  ...radiusStyle,
+                  color: "var(--site-primary)",
+                }}
               >
                 <span className="flex items-center gap-4">
-                  <FiGrid size={19} className={iconClass} />
+                  <FiGrid
+                    size={19}
+                    className={iconClass}
+                    style={{ color: "var(--site-accent)" }}
+                  />
                   دسته‌بندی‌ها
                 </span>
 
                 <FiChevronDown
                   size={18}
-                  className={`text-[#C98F92] transition-transform ${
+                  className={`transition-transform ${
                     categoriesOpen ? "rotate-180" : ""
                   }`}
+                  style={{ color: "var(--site-accent)" }}
                 />
               </button>
 
@@ -250,7 +310,10 @@ function MobileMenu({ isOpen, onClose, logo }) {
                 }`}
               >
                 <div className="overflow-hidden">
-                  <div className="mr-5 flex flex-col gap-1 border-r border-[#E9DAD5] py-1 pr-3">
+                  <div
+                    className="mr-5 flex flex-col gap-1 border-r py-1 pr-3"
+                    style={{ borderColor: "var(--site-secondary)" }}
+                  >
                     {renderSubmenu(categoryItems)}
                   </div>
                 </div>
@@ -262,8 +325,16 @@ function MobileMenu({ isOpen, onClose, logo }) {
             to="/wishlist"
             onClick={handleLinkClick}
             className={linkClass}
+            style={{
+              ...radiusStyle,
+              color: "var(--site-primary)",
+            }}
           >
-            <FiHeart size={19} className={iconClass} />
+            <FiHeart
+              size={19}
+              className={iconClass}
+              style={{ color: "var(--site-accent)" }}
+            />
             علاقه‌مندی‌ها
           </Link>
 
@@ -271,8 +342,16 @@ function MobileMenu({ isOpen, onClose, logo }) {
             type="button"
             onClick={goToAccount}
             className={`${linkClass} w-full text-right`}
+            style={{
+              ...radiusStyle,
+              color: "var(--site-primary)",
+            }}
           >
-            <FiUser size={19} className={iconClass} />
+            <FiUser
+              size={19}
+              className={iconClass}
+              style={{ color: "var(--site-accent)" }}
+            />
             {user ? "حساب من" : "ورود / حساب کاربری"}
           </button>
         </nav>

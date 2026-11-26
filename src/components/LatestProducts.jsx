@@ -74,6 +74,10 @@ function LatestProducts() {
         xl:px-20
         xl:py-20
       "
+      style={{
+        backgroundColor: "var(--site-background)",
+        fontFamily: "var(--site-font), sans-serif",
+      }}
     >
       <div
         className="
@@ -87,7 +91,10 @@ function LatestProducts() {
         "
       >
         <div>
-          <p className="mb-1 text-[9px] tracking-[0.2em] text-[#C98F92] sm:text-[10px]">
+          <p
+            className="mb-1 text-[9px] tracking-[0.2em] sm:text-[10px]"
+            style={{ color: "var(--site-accent)" }}
+          >
             LATEST PRODUCTS
           </p>
 
@@ -95,11 +102,11 @@ function LatestProducts() {
             className="
               text-base
               font-bold
-              text-[#3B3030]
               sm:text-lg
               md:text-xl
               lg:text-2xl
             "
+            style={{ color: "var(--site-primary)" }}
           >
             {settings.title}
           </h2>
@@ -113,13 +120,13 @@ function LatestProducts() {
             gap-1
             text-[10px]
             font-medium
-            text-[#C98F92]
-            transition-colors
+            transition-opacity
             duration-300
-            hover:text-[#A9686C]
+            hover:opacity-70
             sm:text-xs
             md:text-sm
           "
+          style={{ color: "var(--site-accent)" }}
         >
           <span>مشاهده همه</span>
           <FiArrowLeft className="h-3.5 w-3.5 sm:h-4 sm:w-4 md:h-5 md:w-5" />

@@ -6,7 +6,6 @@ import { FiSliders } from "react-icons/fi";
 import { getProducts } from "../services/productsApi";
 import ProductCard from "../components/ProductCard";
 
-
 const API_URL = "http://localhost:5000/api";
 
 function Products() {
@@ -29,9 +28,7 @@ function Products() {
   const searchQuery = searchParams.get("search") || "";
   const activeCampaignId = searchParams.get("campaign_id") || "";
 
-  // دریافت محصولات
-
-  // دریافت و به‌روزرسانی خودکار محصولات
+  // دریافت محصولات فقط هنگام ورود به صفحه
   useEffect(() => {
     let isMounted = true;
 
@@ -58,18 +55,12 @@ function Products() {
 
     loadProducts();
 
-    const interval = setInterval(loadProducts, 5000);
-
     return () => {
       isMounted = false;
-      clearInterval(interval);
     };
   }, []);
 
-
-  // دریافت دسته‌بندی‌های اصلی
- 
-  // دریافت و به‌روزرسانی خودکار دسته‌بندی‌های اصلی
+  // دریافت دسته‌بندی‌های اصلی فقط هنگام ورود به صفحه
   useEffect(() => {
     let isMounted = true;
 
@@ -110,14 +101,10 @@ function Products() {
 
     loadCategories();
 
-    const interval = setInterval(loadCategories, 5000);
-
     return () => {
       isMounted = false;
-      clearInterval(interval);
     };
   }, []);
-
 
   // دریافت اطلاعات جشنواره
   const activeCampaign = useMemo(() => {

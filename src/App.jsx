@@ -1,5 +1,6 @@
 
 import { BrowserRouter, Routes, Route } from "react-router-dom";
+import { useEffect } from "react";
 
 import MainLayout from "../src/layout/MainLayout";
 
@@ -33,6 +34,43 @@ import AdminLogin from "./pages/admin/AdminLogin";
 import AdminDashboard from "./pages/admin/AdminDashboard";
 
 function App() {
+useEffect(() => {
+  const loadAppearanceSettings = async () => {
+    try {
+      const response = await fetch("http://localhost:5000/api/appearance");
+
+      if (!response.ok) {
+        throw new Error("خطا در دریافت تنظیمات ظاهر سایت");
+      }
+
+      const data = await response.json();
+      const settings = data.settings || data.appearance || data;
+      const root = document.documentElement;
+
+      const appearance = {
+        "--site-primary": settings.primary_color || "#3B3030",
+        "--site-secondary": settings.secondary_color || "#E9DAD5",
+        "--site-accent": settings.accent_color || "#C98F92",
+        "--site-background": settings.background_color || "#FFFFFF",
+        "--site-text": settings.text_color || "#3B3030",
+        "--site-font": settings.font_family || "Vazirmatn",
+        "--site-radius": settings.border_radius || "12px",
+      };
+
+      Object.entries(appearance).forEach(([property, value]) => {
+        root.style.setProperty(property, value);
+      });
+
+      document.body.style.fontFamily =
+        `"${settings.font_family || "Vazirmatn"}", sans-serif`;
+    } catch (error) {
+      console.error("خطا در دریافت تنظیمات ظاهر:", error);
+    }
+  };
+
+  loadAppearanceSettings();
+}, []);
+
   return (
     <WishlistProvider>
       <CartProvider>

@@ -44,3 +44,6 @@ dist-ssr
 
 # Local editor settings
 .idea/
+
+# Uploaded images
+/server/uploads/
